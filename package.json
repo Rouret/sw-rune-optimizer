@@ -2,7 +2,7 @@
   "name": "sw-rune-optimizer",
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "wasm": "cargo build --release --target wasm32-unknown-unknown --manifest-path rust/Cargo.toml",

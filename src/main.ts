@@ -3,11 +3,14 @@ import * as SW from './engine.ts';
 import type { Rune, Unit, Stats, Weights, Stat } from './engine.ts';
 import type { Build } from './optimizer.ts';
 import { $, esc, unitName, unitIcon, setIcon, setsHtml, iconSelect, syncPickers, runeLayout, card, statLabel, gemSwap } from './components.ts';
+import { version } from '../package.json';
 import { t, getLang, setLang, type TextKey, type Lang } from './i18n.ts';
 
 let data: { units: Unit[]; runes: Rune[]; unitById: Map<number, Unit> } | null = null;
 let lastRun: { u: Unit; results: Build[]; weights: Weights } | null = null; // so results can be redrawn in the other language
 let status = () => '', impStatus = () => ''; // current status messages, re-evaluated on language change
+
+$('version').textContent = 'v' + version;
 
 // Static controls
 for (const sel of document.querySelectorAll('.set')) {
@@ -199,9 +202,10 @@ function improveAll() {
     return [{ u, ev, weights, msg: { base: u.base, extra: u.extra, runes, mainStats, sets: wornSetIds(ev.sets), weights, mins, topK: 1 } }];
   });
   // Gems on the runes worn now, with the same inferred weights (a SPD/HP/DEF monster gets defensive gems).
-  gemTips = jobs.map(({ u, ev, weights }) => ({ u, weights, worn: ev.worn, gain: ev.worn.reduce((a, r) => a + (SW.bestGem(u.base, weights, r)?.gain || 0), 0) }))
+  gemTips = !$('impGems').checked ? [] : jobs.map(({ u, ev, weights }) => ({ u, weights, worn: ev.worn, gain: ev.worn.reduce((a, r) => a + (SW.bestGem(u.base, weights, r)?.gain || 0), 0) }))
     .filter((x) => x.gain > 0).sort((a, b) => b.gain - a.gain);
-  impWorker?.terminate();
+  impWorker?.terminate(); impWorker = null;
+  if (!$('impRunes').checked) { improvements = []; impStatus = () => ''; $('impStatus').innerHTML = ''; showImprovements(); return; }
   const w = impWorker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
   improvements = []; showImprovements();
   let i = 0;
@@ -239,6 +243,6 @@ function notMaxedBanner() {
 }
 function showImprovements() {
   const sorted = [...improvements].sort((a, b) => (b.b.score - b.curScore) - (a.b.score - a.curScore));
-  $('impResults').innerHTML = (impStatus() ? notMaxedBanner() : '') + (!sorted.length && !impWorker && impStatus() ? `<p>${t('improveNone')}</p>`
+  $('impResults').innerHTML = (impStatus() || gemTips.length ? notMaxedBanner() : '') + (!sorted.length && !impWorker && impStatus() ? `<p>${t('improveNone')}</p>`
     : sorted.map((x) => buildCard(x.u, x.b, esc(`${unitName(x.u)} ${x.u.stars}★ ${t('level')}${x.u.level}`), x.cur, x.curScore, x.weights)).join('')) + gemList();
 }
