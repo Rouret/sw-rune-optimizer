@@ -1,0 +1,88 @@
+// UI texts in French and English. Set names stay in English in both (what the community uses).
+const TEXT = {
+  fr: {
+    privacy: "Tout tourne dans ton navigateur : le fichier n'est envoyé nulle part.",
+    fileLabel: 'Export SW Exporter (.json) :',
+    monster: 'Monstre',
+    runesUsable: 'Runes utilisables',
+    equipped: "Inclure les runes équipées sur d'autres monstres",
+    project: 'Compter la stat principale à +15 (runes pas encore montées)',
+    minLevel: 'Niveau minimum',
+    topK: 'Nombre de résultats',
+    setsWanted: 'Sets demandés',
+    mainStat: 'Stat principale (Ctrl+clic pour en choisir plusieurs, rien = toutes)',
+    objective: 'Objectif',
+    scoreHelp: `Comment le score est calculé : pour chaque stat avec un poids, on compte combien de « jets max » de sous-stat 6★ le build ajoute par rapport aux stats de base du monstre, puis on multiplie par le poids et on additionne.<br>
+      Un jet max vaut : 8 % de la stat de base pour PV/ATK/DEF, 6 VIT, 6 taux crit, 7 dégâts crit, 8 RES, 8 PRÉ.<br>
+      Exemple, poids VIT = 1 et dégâts crit = 2 : +60 VIT = 10 points, +70 dégâts crit = 10 jets × 2 = 20 points, score 30.<br>
+      Le score n'est donc <b>pas sur 100</b> : il sert à comparer les builds entre eux (et avec le build actuel, affiché dans les résultats). Le taux crit, la RES et la PRÉ ne rapportent plus rien au-delà de 100. Le minimum, lui, élimine les builds en dessous sans changer le score.`,
+    thStat: 'Stat', thWeight: 'Poids (0 = ignorée)', thMin: 'Minimum (vide = aucun)', thCurrent: 'Actuel',
+    run: 'Optimiser',
+    running: 'Calcul… (cliquer à nouveau relance)',
+    done: (ms, nodes, cands) => `${ms} ms, ${nodes} combinaisons partielles explorées, runes candidates par slot : ${cands}`,
+    unreadable: 'Fichier illisible : ',
+    noWeight: 'Choisis au moins une stat à optimiser (poids > 0).',
+    tooManyPieces: 'Trop de pièces de set demandées (plus de 6).',
+    noResult: 'Aucun build ne respecte ces contraintes.',
+    currentScore: 'Score du build actuel :',
+    noSet: 'aucun set',
+    base: 'Base', current: 'Actuel', newRow: 'Nouveau',
+    currentWorn: (n) => `Actuel (${n} runes + artefacts)`,
+    level: 'niv.',
+    inventory: 'inventaire', onThisMonster: 'déjà sur ce monstre', onOther: (name) => `sur ${name}`,
+    innate: 'inné',
+    stats: { hp: 'PV', atk: 'ATK', def: 'DEF', spd: 'VIT', cr: 'Taux crit', cd: 'Dgt crit', res: 'RES', acc: 'PRÉ' },
+    eff: { 1: 'PV', 2: 'PV%', 3: 'ATK', 4: 'ATK%', 5: 'DEF', 6: 'DEF%', 8: 'VIT', 9: 'Taux crit', 10: 'Dgt crit', 11: 'RES', 12: 'PRÉ' },
+    attrs: { 1: 'Eau', 2: 'Feu', 3: 'Vent', 4: 'Lumière', 5: 'Ténèbres' },
+    unknownMonster: 'Monstre',
+  },
+  en: {
+    privacy: 'Everything runs in your browser: the file is never sent anywhere.',
+    fileLabel: 'SW Exporter export (.json):',
+    monster: 'Monster',
+    runesUsable: 'Usable runes',
+    equipped: 'Include runes equipped on other monsters',
+    project: 'Count the main stat at +15 (runes not upgraded yet)',
+    minLevel: 'Minimum level',
+    topK: 'Number of results',
+    setsWanted: 'Required sets',
+    mainStat: 'Main stat (Ctrl+click to pick several, none = all)',
+    objective: 'Goal',
+    scoreHelp: `How the score works: for each stat with a weight, we count how many 6★ max substat "rolls" the build adds over the monster's base stats, multiply by the weight and add them up.<br>
+      One max roll is: 8% of the base stat for HP/ATK/DEF, 6 SPD, 6 CRI Rate, 7 CRI Dmg, 8 RES, 8 ACC.<br>
+      Example, weight SPD = 1 and CRI Dmg = 2: +60 SPD = 10 points, +70 CRI Dmg = 10 rolls × 2 = 20 points, score 30.<br>
+      So the score is <b>not out of 100</b>: it compares builds with each other (and with the current build, shown in the results). CRI Rate, RES and ACC stop counting above 100. A minimum removes the builds below it without changing the score.`,
+    thStat: 'Stat', thWeight: 'Weight (0 = ignored)', thMin: 'Minimum (empty = none)', thCurrent: 'Current',
+    run: 'Optimize',
+    running: 'Computing… (click again to restart)',
+    done: (ms, nodes, cands) => `${ms} ms, ${nodes} partial combinations explored, candidate runes per slot: ${cands}`,
+    unreadable: 'Unreadable file: ',
+    noWeight: 'Pick at least one stat to optimize (weight > 0).',
+    tooManyPieces: 'Too many set pieces required (more than 6).',
+    noResult: 'No build meets these constraints.',
+    currentScore: 'Current build score:',
+    noSet: 'no set',
+    base: 'Base', current: 'Current', newRow: 'New',
+    currentWorn: (n) => `Current (${n} runes + artifacts)`,
+    level: 'lv.',
+    inventory: 'inventory', onThisMonster: 'already on this monster', onOther: (name) => `on ${name}`,
+    innate: 'innate',
+    stats: { hp: 'HP', atk: 'ATK', def: 'DEF', spd: 'SPD', cr: 'CRI Rate', cd: 'CRI Dmg', res: 'RES', acc: 'ACC' },
+    eff: { 1: 'HP', 2: 'HP%', 3: 'ATK', 4: 'ATK%', 5: 'DEF', 6: 'DEF%', 8: 'SPD', 9: 'CRI Rate', 10: 'CRI Dmg', 11: 'RES', 12: 'ACC' },
+    attrs: { 1: 'Water', 2: 'Fire', 3: 'Wind', 4: 'Light', 5: 'Dark' },
+    unknownMonster: 'Monster',
+  },
+};
+
+let lang = localStorage.getItem('lang') || (navigator.language.startsWith('fr') ? 'fr' : 'en');
+
+export const getLang = () => lang;
+export const t = (key) => TEXT[lang][key];
+
+export function setLang(l) {
+  lang = l;
+  localStorage.setItem('lang', l);
+  document.documentElement.lang = l;
+  for (const el of document.querySelectorAll('[data-i18n]')) el.innerHTML = t(el.dataset.i18n);
+  for (const b of document.querySelectorAll('[data-lang]')) b.setAttribute('aria-pressed', b.dataset.lang === l);
+}

@@ -9,3 +9,6 @@ fieldset { margin: 0; border: 1px solid #bbb; } legend { font-weight: bold; }
 #run { font-size: 16px; padding: 6px 20px; }
 .build { border: 1px solid #bbb; padding: 4px 12px 12px; margin: 12px 0; }
 .build h3 { margin: 8px 0; font-size: 16px; } .build table { margin-top: 6px; }
+.langs { float: right; display: flex; gap: 6px; margin-top: 8px; }
+.langs button { padding: 3px; border: 2px solid transparent; background: none; cursor: pointer; line-height: 0; }
+.langs button[aria-pressed="true"] { border-color: #333; }

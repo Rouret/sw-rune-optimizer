@@ -4,7 +4,6 @@
 // 0 HP, 1 HP%, 2 ATK, 3 ATK%, 4 DEF, 5 DEF%, 6 SPD, 7 CR, 8 CD, 9 RES, 10 ACC, 11 SPD% (Swift only)
 const VLEN = 12;
 const EFF = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 6, 9: 7, 10: 8, 11: 9, 12: 10 };
-const EFF_NAMES = { 1: 'PV', 2: 'PV%', 3: 'ATK', 4: 'ATK%', 5: 'DEF', 6: 'DEF%', 8: 'VIT', 9: 'Taux crit', 10: 'Dgt crit', 11: 'RES', 12: 'PRE' };
 
 // Main stat value at +15 by stars (from sw-exporter app/mapping.js, matches the export data)
 const MAIN_MAX = {
@@ -34,7 +33,6 @@ const SETS = {
 const INTANGIBLE = 25;
 
 const STATS = ['hp', 'atk', 'def', 'spd', 'cr', 'cd', 'res', 'acc'];
-const STAT_NAMES = { hp: 'PV', atk: 'ATK', def: 'DEF', spd: 'VIT', cr: 'Taux crit', cd: 'Dgt crit', res: 'RES', acc: 'PRE' };
 // Score unit = one max 6* substat roll (HP/ATK/DEF in % of base stat), so stats are comparable.
 const MAX_ROLL = [8, 8, 8, 6, 6, 7, 8, 8];
 const CAP = [Infinity, Infinity, Infinity, Infinity, 100, Infinity, 100, 100];
@@ -158,7 +156,7 @@ function optimize(o) {
   const base = o.base, extra = o.extra || new Float64Array(VLEN), topK = o.topK || 10;
   const B = STATS.map((s) => base[s]);
   const W = normWeights(base, o.weights);
-  if (!W.some((w) => w > 0)) throw new Error('Choisis au moins une stat a optimiser');
+  if (!W.some((w) => w > 0)) throw new Error('noWeight') // message key, translated by the UI;
   const lin = (u) => { let x = 0; for (let i = 0; i < 8; i++) x += W[i] * u[i]; return x; };
   // linA = same without capped stats (crit rate/RES/ACC), which get their own capped bound.
   const linA = (u) => { let x = 0; for (let i = 0; i < 8; i++) if (CAP[i] === Infinity) x += W[i] * u[i]; return x; };
@@ -169,7 +167,7 @@ function optimize(o) {
   for (const id of o.sets || []) req[id] = (req[id] || 0) + SETS[id].n;
   const reqIds = Object.keys(req).map(Number);
   const pieces = reqIds.reduce((a, id) => a + req[id], 0);
-  if (pieces > 6) throw new Error('Trop de pieces de set demandees (> 6)');
+  if (pieces > 6) throw new Error('tooManyPieces');
 
   const bySlot = [[], [], [], [], [], []];
   for (const r of o.runes) {
@@ -323,18 +321,4 @@ function optimize(o) {
   return { results, stats };
 }
 
-function monsterName(names, id) {
-  if (names[id]) return names[id];
-  const fam = names[String(id).slice(0, 3)];
-  const attr = { 1: 'Eau', 2: 'Feu', 3: 'Vent', 4: 'Lumiere', 5: 'Tenebres' }[String(id).slice(-1)];
-  return fam ? `${fam} (${attr})` : `Monstre ${id}`;
-}
-
-function describeRune(r) {
-  const fx = ([t, v, , g]) => `${EFF_NAMES[t]}+${v}${g ? `(+${g})` : ''}`;
-  const parts = [fx(r.main)];
-  if (r.prefix && r.prefix[0]) parts.push('inne ' + fx(r.prefix));
-  return `${SETS[r.set] ? SETS[r.set].name : 'Set ' + r.set} ${r.stars}*${r.ancient ? 'A' : ''} +${r.level} | ${parts.join(' ')} | ${r.subs.filter((s) => s[0]).map(fx).join(', ')}`;
-}
-
-export { VLEN, EFF, EFF_NAMES, MAIN_MAX, SETS, INTANGIBLE, STATS, STAT_NAMES, baseOf, artifactVec, parseExport, runeVec, finalStats, addSetBonuses, evaluate, uOf, score, optimize, monsterName, describeRune };
+export { VLEN, EFF, MAIN_MAX, SETS, INTANGIBLE, STATS, baseOf, artifactVec, parseExport, runeVec, finalStats, addSetBonuses, evaluate, uOf, score, optimize };
