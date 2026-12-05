@@ -263,3 +263,16 @@ describe('bestGem', () => {
     assert.equal(SW.bestGem(BASE, { spd: 1 }, r), null);
   });
 });
+
+describe('bestGrind', () => {
+  it('grinds the best weighted substat, counting only what the new grind adds', () => {
+    const r = R(2, 1, [8, 42], [[9, 5, 0, 0], [6, 10, 0, 0], [8, 6, 0, 3], [11, 6, 0, 0]]);
+    const g = SW.bestGrind(BASE, { spd: 1 }, r)!;
+    assert.deepEqual([g.sub, g.from, g.to, g.value], [2, 8, 8, 5]);
+    near(g.gain, 2 / 6); // SPD grind 3 → 5 = 2 SPD, one max roll is 6
+  });
+  it('returns null when nothing grindable is weighted or already maxed', () => {
+    const r = R(2, 1, [8, 42], [[9, 5, 0, 0], [8, 6, 0, 5], [10, 6, 0, 0], [11, 6, 0, 0]]);
+    assert.equal(SW.bestGrind(BASE, { spd: 1, cr: 1 }, r), null);
+  });
+});

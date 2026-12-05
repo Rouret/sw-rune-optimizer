@@ -82,15 +82,18 @@ $('unitSearch').oninput = () => {
 const selectedUnit = () => data!.unitById.get(+$('unit').value)!;
 
 function statsRow(st: Stats) { return SW.STATS.map((s) => `<td class="num">${st[s]}</td>`).join(''); }
-// "Gem: RES 6 → SPD +10 (+1.23)" for the best legend gem on a rune, '' when none helps.
-function gemHint(u: Unit, weights: Weights, r: Rune) {
-  const g = SW.bestGem(u.base, weights, r);
-  if (!g) return '';
-  const e = t('eff'), s = r.subs[g.sub];
-  return `${t('gem')} ${e[g.from as 1]} ${s[1] + (s[3] || 0)} → ${e[g.to as 1]} +${g.value} <span class="up">(+${g.gain.toFixed(2)})</span>`;
+// Best legend gem and/or grindstone on a rune (those that help).
+const suggest = (u: Unit, weights: Weights, r: Rune, gems = true, grinds = true) =>
+  [gems && SW.bestGem(u.base, weights, r), grinds && SW.bestGrind(u.base, weights, r)].filter((g): g is SW.Gem => !!g);
+// "Gem: RES 6 → SPD +10 (+1.23)" or "Grind: SPD 6 (+2) → +5 (+0.50)".
+function gemHint(r: Rune, g: SW.Gem) {
+  const e = t('eff'), s = r.subs[g.sub], gain = ` <span class="up">(+${g.gain.toFixed(2)})</span>`;
+  return g.from === g.to ? `${t('grindHint')} ${e[g.from as 1]} ${s[1]}${s[3] ? ` (+${s[3]})` : ''} → +${g.value}${gain}`
+    : `${t('gem')} ${e[g.from as 1]} ${s[1] + (s[3] || 0)} → ${e[g.to as 1]} +${g.value}${gain}`;
 }
-// Gem suggestion as a tooltip line, '' when none helps.
-const gemExtra = (u: Unit, weights: Weights, r: Rune) => { const g = gemHint(u, weights, r); return g ? `<div class="extra">${g}</div>` : ''; };
+// Gem/grind suggestions as tooltip lines, '' when none helps.
+const gemExtra = (u: Unit, weights: Weights, r: Rune, gems = true, grinds = true) =>
+  suggest(u, weights, r, gems, grinds).map((g) => `<div class="extra">${gemHint(r, g)}</div>`).join('');
 const statsHeader = () => SW.STATS.map((s) => `<th>${statLabel(s)}</th>`).join('');
 
 // Stats with the runes worn now: compare with the in-game monster screen to check the formula.
@@ -183,7 +186,7 @@ function showResults(u: Unit, results: Build[], weights: Weights) {
 // keeping its sets and 2/4/6 main stats, never lower on a stat it invested in.
 let impWorker: Worker | null = null;
 let improvements: { u: Unit; b: Build; cur: Stats; curScore: number; weights: Weights }[] = [];
-let gemTips: { u: Unit; weights: Weights; worn: Rune[]; gain: number }[] = [];
+let gemTips: { u: Unit; weights: Weights; worn: Rune[]; gems: boolean; grinds: boolean; gain: number }[] = [];
 const ALL_ONE = Object.fromEntries(SW.STATS.map((s) => [s, 1])) as Weights;
 function improveAll() {
   const jobs = data!.units.flatMap((u) => {
@@ -197,12 +200,14 @@ function improveAll() {
     SW.STATS.forEach((s, i) => { if (rolls[i] >= 1) { weights[s] = 3 * rolls[i] / top; mins[s] = Math.min(ev.stats[s], MIN_MAX[s]); } });
     if (!Object.keys(weights).length) return [];
     const mainStats = Object.fromEntries([2, 4, 6].map((slot) => [slot, [ev.worn.find((r) => r.slot === slot)!.main[0]]]));
-    // Fresh copies: the other tab rewrites rune.vec with its own +15 option.
-    const runes = data!.runes.filter((r) => r.owner === null || r.owner === u.id).map((r) => ({ ...r, vec: SW.runeVec(r, false) }));
+    // Fresh copies: the other tab rewrites rune.vec with its own +15 option. Main stat counted at +15 so unupgraded runes can show up.
+    const runes = data!.runes.filter((r) => r.owner === null || r.owner === u.id).map((r) => ({ ...r, vec: SW.runeVec(r, true) }));
     return [{ u, ev, weights, msg: { base: u.base, extra: u.extra, runes, mainStats, sets: wornSetIds(ev.sets), weights, mins, topK: 1 } }];
   });
   // Gems on the runes worn now, with the same inferred weights (a SPD/HP/DEF monster gets defensive gems).
-  gemTips = !$('impGems').checked ? [] : jobs.map(({ u, ev, weights }) => ({ u, weights, worn: ev.worn, gain: ev.worn.reduce((a, r) => a + (SW.bestGem(u.base, weights, r)?.gain || 0), 0) }))
+  const gems = $('impGems').checked, grinds = $('impGrinds').checked;
+  gemTips = jobs.map(({ u, ev, weights }) => ({ u, weights, worn: ev.worn, gems, grinds,
+    gain: ev.worn.reduce((a, r) => a + suggest(u, weights, r, gems, grinds).reduce((x, g) => x + g.gain, 0), 0) }))
     .filter((x) => x.gain > 0).sort((a, b) => b.gain - a.gain);
   impWorker?.terminate(); impWorker = null;
   if (!$('impRunes').checked) { improvements = []; impStatus = () => ''; $('impStatus').innerHTML = ''; showImprovements(); return; }
@@ -226,9 +231,9 @@ $('impRun').onclick = improveAll;
 function gemList() {
   if (!gemTips.length) return '';
   return `<h3>${t('gemTitle')}</h3><p class="muted">${t('gemHelp')}</p>` + gemTips.map((x) => {
-    const swaps = [...x.worn].sort((a, b) => a.slot - b.slot).map((r) => { const g = SW.bestGem(x.u.base, x.weights, r); return g ? gemSwap(r, g) : ''; }).join('');
+    const swaps = [...x.worn].sort((a, b) => a.slot - b.slot).flatMap((r) => suggest(x.u, x.weights, r, x.gems, x.grinds).map((g) => gemSwap(r, g))).join('');
     return card(`${unitIcon(x.u)} ${esc(`${unitName(x.u)} ${x.u.stars}★`)} — ${t('gain')} <span class="up">+${x.gain.toFixed(2)}</span>`,
-      `<div class="withRunes">${runeLayout(x.u, x.worn, (r) => gemExtra(x.u, x.weights, r))}<div class="swaps">${swaps}</div></div>`);
+      `<div class="withRunes">${runeLayout(x.u, x.worn, (r) => gemExtra(x.u, x.weights, r, x.gems, x.grinds))}<div class="swaps">${swaps}</div></div>`);
   }).join('');
 }
 // Red banner listing equipped runes below +15, per monster: "Monster: slot 2 (+12), slot 5 (+9)".

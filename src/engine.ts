@@ -187,4 +187,22 @@ function bestGem(base: Stats, weights: Weights, r: Rune): Gem | null {
   return best;
 }
 
-export { VLEN, normWeights, bestGem, EFF, MAIN_MAX, SETS, INTANGIBLE, STATS, baseOf, artifactVec, parseExport, runeVec, finalStats, addSetBonuses, evaluate, uOf, score };
+// Legend grindstone max by effect type (only HP/ATK/DEF and SPD can be ground). A new grind replaces the old one.
+// shortcut: ancient runes use the same values (ancient grindstones give a bit more); add GRIND_ANCIENT if it matters.
+const GRIND: Record<number, number> = { 1: 550, 2: 10, 3: 30, 4: 10, 5: 30, 6: 10, 8: 5 };
+// Best single legend grindstone on a rune: same Gem shape with from === to and value = the new grind.
+function bestGrind(base: Stats, weights: Weights, r: Rune): Gem | null {
+  const W = normWeights(base, weights);
+  let best: Gem | null = null;
+  r.subs.forEach((s, i) => {
+    const value = GRIND[s[0]];
+    if (!value || value <= (s[3] || 0)) return;
+    const d = new Float64Array(VLEN);
+    d[EFF[s[0]]] = value - (s[3] || 0);
+    const gain = uOf(base, d).reduce((x, y, k) => x + y * W[k], 0);
+    if (gain > 1e-9 && (!best || gain > best.gain)) best = { sub: i, from: s[0], to: s[0], value, gain };
+  });
+  return best;
+}
+
+export { VLEN, normWeights, bestGem, bestGrind, EFF, MAIN_MAX, SETS, INTANGIBLE, STATS, baseOf, artifactVec, parseExport, runeVec, finalStats, addSetBonuses, evaluate, uOf, score };
