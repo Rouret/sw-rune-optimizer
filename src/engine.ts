@@ -156,4 +156,35 @@ function uOf(base: Stats, v: ArrayLike<number>): number[] {
     v[6] + base.spd * v[11] / 100, v[7], v[8], v[9], v[10]];
 }
 
-export { VLEN, normWeights, EFF, MAIN_MAX, SETS, INTANGIBLE, STATS, baseOf, artifactVec, parseExport, runeVec, finalStats, addSetBonuses, evaluate, uOf, score };
+// Legend gem (enchanted gem) value by effect type; ancient gems only fit ancient runes.
+const GEM: Record<number, number> = { 1: 580, 2: 13, 3: 40, 4: 13, 5: 40, 6: 13, 8: 10, 9: 9, 10: 10, 11: 11, 12: 11 };
+const GEM_ANCIENT: Record<number, number> = { 1: 640, 2: 15, 3: 50, 4: 15, 5: 50, 6: 15, 8: 11, 9: 10, 10: 12, 11: 13, 12: 13 };
+// Substats a slot can never roll: no DEF on slot 1, no ATK on slot 3.
+const BANNED: Record<number, number[]> = { 1: [5, 6], 3: [3, 4] };
+export interface Gem { sub: number; from: number; to: number; value: number; gain: number }
+
+// Best single legend gem on a rune for these weights: swap one substat (only the gemmed one if the rune has a gem)
+// for a stat not already on the rune. The swapped substat loses its grind. gain is in score units (same as score()).
+// shortcut: ignores CR/RES/ACC caps at 100 and set bonuses; fine for ranking, overestimates a gem pushing past a cap.
+function bestGem(base: Stats, weights: Weights, r: Rune): Gem | null {
+  const W = normWeights(base, weights);
+  const val = (v: Float64Array) => uOf(base, v).reduce((x, y, i) => x + y * W[i], 0);
+  const present = [r.main[0], r.prefix?.[0], ...r.subs.map((s) => s[0])];
+  const gemmed = r.subs.findIndex((s) => s[2]);
+  let best: Gem | null = null;
+  r.subs.forEach((s, i) => {
+    if (!s[0] || (gemmed >= 0 && i !== gemmed)) return;
+    for (const to of Object.keys(GEM).map(Number)) {
+      if (present.includes(to) || BANNED[r.slot]?.includes(to)) continue;
+      const value = (r.ancient ? GEM_ANCIENT : GEM)[to];
+      const d = new Float64Array(VLEN);
+      d[EFF[s[0]]] -= s[1] + (s[3] || 0);
+      d[EFF[to]] += value;
+      const gain = val(d);
+      if (gain > 1e-9 && (!best || gain > best.gain)) best = { sub: i, from: s[0], to, value, gain };
+    }
+  });
+  return best;
+}
+
+export { VLEN, normWeights, bestGem, EFF, MAIN_MAX, SETS, INTANGIBLE, STATS, baseOf, artifactVec, parseExport, runeVec, finalStats, addSetBonuses, evaluate, uOf, score };

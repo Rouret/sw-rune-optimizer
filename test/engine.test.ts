@@ -244,3 +244,22 @@ describe('optimize', () => {
     }
   });
 });
+
+describe('bestGem', () => {
+  const W: Weights = { hp: 1, def: 1, spd: 1 };
+  it('swaps the worst substat for the best missing stat', () => {
+    const r = R(2, 1, [8, 42], [[9, 5, 0, 0], [6, 10, 0, 0], [2, 8, 0, 0], [11, 6, 0, 0]]);
+    const g = SW.bestGem(BASE, W, r)!;
+    assert.deepEqual([g.sub, g.to, g.value], [0, 5, 40]); // CR (unweighted) → DEF flat 40: HP% and DEF% are already on it
+    near(g.gain, 40 / (BASE.def * 0.08));
+  });
+  it('only re-gems the already gemmed substat, never a stat on the rune or banned on the slot', () => {
+    const r = R(1, 1, [3, 160], [[9, 5, 0, 0], [8, 6, 1, 0], [4, 8, 0, 0], [11, 6, 0, 0]]);
+    const g = SW.bestGem(BASE, W, r)!;
+    assert.deepEqual([g.sub, g.to], [1, 2]); // SPD 6 is gemmed so only it changes; DEF is banned on slot 1: HP% 13
+  });
+  it('returns null when no swap helps', () => {
+    const r = R(3, 1, [5, 160], [[8, 18, 0, 0], [2, 8, 0, 0], [6, 10, 0, 0], [1, 300, 0, 0]]);
+    assert.equal(SW.bestGem(BASE, { spd: 1 }, r), null);
+  });
+});

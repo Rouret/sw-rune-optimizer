@@ -4,7 +4,6 @@ const fr = {
     fileLabel: 'Export SW Exporter (.json) :',
     monster: 'Monstre',
     searchMonster: 'Rechercher un monstre…',
-    runeDetails: 'Détail des runes',
     runesUsable: 'Runes utilisables',
     equipped: "Inclure les runes équipées sur d'autres monstres",
     project: 'Compter la stat principale à +15 (runes pas encore montées)',
@@ -32,6 +31,8 @@ const fr = {
     level: 'niv.',
     inventory: 'inventaire', onThisMonster: 'déjà sur ce monstre', onOther: (name: string) => `sur ${name}`,
     innate: 'inné',
+    gemmed: 'gemme',
+    grind: 'meule',
     stats: { hp: 'PV', atk: 'ATK', def: 'DEF', spd: 'VIT', cr: 'Taux crit', cd: 'Dgt crit', res: 'RES', acc: 'PRÉ' },
     eff: { 1: 'PV', 2: 'PV%', 3: 'ATK', 4: 'ATK%', 5: 'DEF', 6: 'DEF%', 8: 'VIT', 9: 'Taux crit', 10: 'Dgt crit', 11: 'RES', 12: 'PRÉ' },
     attrs: { 1: 'Eau', 2: 'Feu', 3: 'Vent', 4: 'Lumière', 5: 'Ténèbres' },
@@ -42,13 +43,15 @@ const fr = {
     improveProgress: (done: number, total: number, found: number) => `${done} / ${total} monstres analysés, ${found} améliorables`,
     improveNone: "Aucune amélioration trouvée avec l'inventaire actuel.",
     gain: 'gain',
+    gem: 'Gemme :',
+    gemTitle: 'Gemmes conseillées sur les runes portées',
+    gemHelp: "Meilleure gemme légendaire par rune, selon le profil déduit du build (ex. VIT/PV/DEF → gemmes défensives). Une seule gemme par rune : si elle en a déjà une, seule cette sous-stat peut changer. La sous-stat remplacée perd sa meule. Gain en jets max, comme le score.",
 };
 const en: typeof fr = {
     privacy: 'Everything runs in your browser: the file is never sent anywhere.',
     fileLabel: 'SW Exporter export (.json):',
     monster: 'Monster',
     searchMonster: 'Search a monster…',
-    runeDetails: 'Rune details',
     runesUsable: 'Usable runes',
     equipped: 'Include runes equipped on other monsters',
     project: 'Count the main stat at +15 (runes not upgraded yet)',
@@ -76,6 +79,8 @@ const en: typeof fr = {
     level: 'lv.',
     inventory: 'inventory', onThisMonster: 'already on this monster', onOther: (name) => `on ${name}`,
     innate: 'innate',
+    gemmed: 'gem',
+    grind: 'grind',
     stats: { hp: 'HP', atk: 'ATK', def: 'DEF', spd: 'SPD', cr: 'CRI Rate', cd: 'CRI Dmg', res: 'RES', acc: 'ACC' },
     eff: { 1: 'HP', 2: 'HP%', 3: 'ATK', 4: 'ATK%', 5: 'DEF', 6: 'DEF%', 8: 'SPD', 9: 'CRI Rate', 10: 'CRI Dmg', 11: 'RES', 12: 'ACC' },
     attrs: { 1: 'Water', 2: 'Fire', 3: 'Wind', 4: 'Light', 5: 'Dark' },
@@ -86,6 +91,9 @@ const en: typeof fr = {
     improveProgress: (done, total, found) => `${done} / ${total} monsters analyzed, ${found} can be improved`,
     improveNone: 'No improvement found with the current inventory.',
     gain: 'gain',
+    gem: 'Gem:',
+    gemTitle: 'Suggested gems on worn runes',
+    gemHelp: 'Best legend gem per rune, from the profile inferred from the build (e.g. SPD/HP/DEF → defensive gems). One gem per rune: if it already has one, only that substat can change. The replaced substat loses its grind. Gain in max rolls, like the score.',
 };
 export type Lang = 'fr' | 'en';
 export type TextKey = keyof typeof fr;

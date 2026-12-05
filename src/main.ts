@@ -2,34 +2,19 @@ import './style.css';
 import * as SW from './engine.ts';
 import type { Rune, Unit, Stats, Weights, Stat } from './engine.ts';
 import type { Build } from './optimizer.ts';
-import { MONSTER_NAMES } from './names.ts';
+import { $, esc, unitName, unitIcon, setIcon, setsHtml, iconSelect, syncPickers, runeLayout, card, statLabel } from './components.ts';
 import { t, getLang, setLang, type TextKey, type Lang } from './i18n.ts';
 
-const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
-const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 let data: { units: Unit[]; runes: Rune[]; unitById: Map<number, Unit> } | null = null;
 let lastRun: { u: Unit; results: Build[]; weights: Weights } | null = null; // so results can be redrawn in the other language
 let status = () => '', impStatus = () => ''; // current status messages, re-evaluated on language change
-
-function unitName(u: Unit) {
-  const id = u.masterId;
-  if (MONSTER_NAMES[id]) return MONSTER_NAMES[id];
-  const fam = MONSTER_NAMES[String(id).slice(0, 3)];
-  return fam ? `${fam} (${t('attrs')[String(id).slice(-1) as '1']})` : `${t('unknownMonster')} ${id}`;
-}
-
-function describeRune(r: Rune) {
-  const fx = ([type, v, , g]: number[]) => `${t('eff')[type as 1]}+${v}${g ? `(+${g})` : ''}`;
-  const parts = [fx(r.main)];
-  if (r.prefix && r.prefix[0]) parts.push(`${t('innate')} ${fx(r.prefix)}`);
-  return `${SW.SETS[r.set] ? SW.SETS[r.set].name : 'Set ' + r.set} ${r.stars}*${r.ancient ? 'A' : ''} +${r.level} | ${parts.join(' ')} | ${r.subs.filter((s) => s[0]).map(fx).join(', ')}`;
-}
 
 // Static controls
 for (const sel of document.querySelectorAll('.set')) {
   sel.innerHTML = '<option value="">—</option>' + Object.entries(SW.SETS)
     .filter(([, s]) => s.n).map(([id, s]) => `<option value="${id}">${s.name} (${s.n})</option>`).join('');
 }
+for (const sel of document.querySelectorAll<HTMLSelectElement>('.set')) iconSelect(sel, (v) => v ? setIcon(SW.SETS[+v].name) : '');
 const MAIN_OPTIONS: Record<number, number[]> = { 2: [8, 4, 2, 6, 3, 1, 5], 4: [10, 9, 4, 2, 6, 3, 1, 5], 6: [4, 2, 6, 11, 12, 3, 1, 5] };
 const mainSel = (slot: number) => $<HTMLSelectElement>('main' + slot);
 for (const slot of [2, 4, 6]) mainSel(slot).innerHTML = MAIN_OPTIONS[slot].map((type) => `<option value="${type}"></option>`).join('');
@@ -51,7 +36,7 @@ for (const s of SW.STATS) {
 function applyLang(l: Lang) {
   setLang(l);
   for (const slot of [2, 4, 6]) for (const o of mainSel(slot).options) o.textContent = t('eff')[o.value as '1'];
-  for (const s of SW.STATS) $('gl_' + s).textContent = t('stats')[s];
+  for (const s of SW.STATS) $('gl_' + s).innerHTML = statLabel(s);
   $('unitSearch').placeholder = t('searchMonster');
   if (data) {
     for (const o of $<HTMLSelectElement>('unit').options) { const u = data.unitById.get(+o.value)!; o.textContent = `${unitName(u)} ${u.stars}★ ${t('level')}${u.level}`; }
@@ -76,10 +61,11 @@ $('file').onchange = async (e) => {
   const units = [...data.units].sort((a, b) => b.level - a.level || b.stars - a.stars || unitName(a).localeCompare(unitName(b)));
   $('unit').innerHTML = units.map((u) => `<option value="${u.id}">${esc(unitName(u))} ${u.stars}★ ${t('level')}${u.level}</option>`).join('');
   $('main').hidden = false;
-  impWorker?.terminate(); impWorker = null; improvements = []; impStatus = () => ''; $('impStatus').innerHTML = ''; $('impResults').innerHTML = '';
+  impWorker?.terminate(); impWorker = null; improvements = []; gemTips = []; impStatus = () => ''; $('impStatus').innerHTML = ''; $('impResults').innerHTML = '';
   showCurrent();
 };
 $('unit').onchange = showCurrent;
+const unitPicker = iconSelect($<HTMLSelectElement>('unit'), (v) => data?.unitById.has(+v) ? unitIcon(data.unitById.get(+v)!, 28) : '');
 // Hide the monsters whose name doesn't match; jump to the first match if the selected one got hidden.
 $('unitSearch').oninput = () => {
   const q = $('unitSearch').value.trim().toLowerCase();
@@ -87,12 +73,22 @@ $('unitSearch').oninput = () => {
   for (const o of opts) o.hidden = !o.textContent!.toLowerCase().includes(q);
   const first = opts.find((o) => !o.hidden);
   if (first && $<HTMLSelectElement>('unit').selectedOptions[0]?.hidden) { $('unit').value = first.value; showCurrent(); }
+  if (q) unitPicker.open(); else unitPicker.close();
 };
 
 const selectedUnit = () => data!.unitById.get(+$('unit').value)!;
 
 function statsRow(st: Stats) { return SW.STATS.map((s) => `<td class="num">${st[s]}</td>`).join(''); }
-const statsHeader = () => SW.STATS.map((s) => `<th>${t('stats')[s]}</th>`).join('');
+// "Gem: RES 6 → SPD +10 (+1.23)" for the best legend gem on a rune, '' when none helps.
+function gemHint(u: Unit, weights: Weights, r: Rune) {
+  const g = SW.bestGem(u.base, weights, r);
+  if (!g) return '';
+  const e = t('eff'), s = r.subs[g.sub];
+  return `${t('gem')} ${e[g.from as 1]} ${s[1] + (s[3] || 0)} → ${e[g.to as 1]} +${g.value} <span class="up">(+${g.gain.toFixed(2)})</span>`;
+}
+// Gem suggestion as a tooltip line, '' when none helps.
+const gemExtra = (u: Unit, weights: Weights, r: Rune) => { const g = gemHint(u, weights, r); return g ? `<div class="extra">${g}</div>` : ''; };
+const statsHeader = () => SW.STATS.map((s) => `<th>${statLabel(s)}</th>`).join('');
 
 // Stats with the runes worn now: compare with the in-game monster screen to check the formula.
 function currentBuild(u: Unit) {
@@ -116,10 +112,11 @@ const wornSetIds = (names: string[]) => names.map((n) => SET_ID[n]).sort((a, b) 
 function renderCurrent() {
   const u = selectedUnit();
   const ev = currentBuild(u);
-  $('current').innerHTML = `<table><tr><th></th>${statsHeader()}<th>Sets</th></tr>
+  $('current').innerHTML = `<p class="unit"><b>${esc(unitName(u))}</b> ${u.stars}★ ${t('level')}${u.level}</p><div class="withRunes">${runeLayout(u, ev.worn)}<table><tr><th></th>${statsHeader()}<th>Sets</th></tr>
     <tr><td>${t('base')}</td>${statsRow(u.base)}<td></td></tr>
-    <tr><td>${t('currentWorn')(ev.worn.length)}</td>${statsRow(ev.stats)}<td>${ev.sets.join(', ')}</td></tr></table>`;
+    <tr><td>${t('currentWorn')(ev.worn.length)}</td>${statsRow(ev.stats)}<td>${setsHtml(ev.sets)}</td></tr></table></div>`;
   for (const s of SW.STATS) $('cur_' + s).textContent = String(ev.stats[s]);
+  syncPickers();
 }
 
 // The worker keeps its loaded WebAssembly between runs; it is only restarted to cancel a search still running.
@@ -165,27 +162,25 @@ function delta(d: number, digits = 0) {
   return x ? ` <span class="${x > 0 ? 'up' : 'down'}">(${x > 0 ? '+' : ''}${x.toFixed(digits)})</span>` : '';
 }
 
-function buildCard(u: Unit, b: Build, title: string, cur: Stats, curScore: number) {
+function buildCard(u: Unit, b: Build, title: string, cur: Stats, curScore: number, weights: Weights) {
   const owner = (r: Rune) => r.owner === null ? t('inventory') : r.owner === u.id ? t('onThisMonster') : t('onOther')(esc(unitName(data!.unitById.get(r.owner)!)));
-  return `<div class="build">
-    <h3>${title} — score ${b.score.toFixed(2)}${delta(b.score - curScore, 2)} — ${b.sets.join(' + ') || t('noSet')}${b.wildcard ? ` (Intangible → ${SW.SETS[b.wildcard].name})` : ''}</h3>
-    <table><tr><th></th>${statsHeader()}</tr>
+  return card(`${unitIcon(u)} ${title} — score ${b.score.toFixed(2)}${delta(b.score - curScore, 2)} — ${setsHtml(b.sets) || t('noSet')}${b.wildcard ? ` (Intangible → ${SW.SETS[b.wildcard].name})` : ''}`,
+    `<div class="withRunes">${runeLayout(u, b.runes, (r) => `<div class="extra muted">${owner(r)}</div>${gemExtra(u, weights, r)}`)}<table><tr><th></th>${statsHeader()}</tr>
       <tr><td><b>${t('newRow')}</b></td>${SW.STATS.map((s: Stat) => `<td class="num"><b>${b.stats[s]}</b>${delta(b.stats[s] - cur[s])}</td>`).join('')}</tr>
-      <tr class="muted"><td>${t('current')}</td>${statsRow(cur)}</tr></table>
-    <details><summary>${t('runeDetails')}</summary>
-    <table>${b.runes.map((r) => `<tr><td>Slot ${r.slot}</td><td>${esc(describeRune(r))}</td><td class="muted">${owner(r)}</td></tr>`).join('')}</table></details></div>`;
+      <tr class="muted"><td>${t('current')}</td>${statsRow(cur)}</tr></table></div>`);
 }
 
 function showResults(u: Unit, results: Build[], weights: Weights) {
   if (!results.length) { $('results').innerHTML = `<p>${t('noResult')}</p>`; return; }
   const cur = currentBuild(u).stats, curScore = SW.score(u.base, weights, cur);
-  $('results').innerHTML = `<p>${t('currentScore')} <b>${curScore.toFixed(2)}</b></p>` + results.map((b, i) => buildCard(u, b, `#${i + 1}`, cur, curScore)).join('');
+  $('results').innerHTML = `<p>${t('currentScore')} <b>${curScore.toFixed(2)}</b></p>` + results.map((b, i) => buildCard(u, b, `#${i + 1}`, cur, curScore, weights)).join('');
 }
 
 // "Improve" tab: for every monster wearing 6 runes, look for a better build from the inventory,
 // keeping its sets and 2/4/6 main stats, never lower on a stat it invested in.
 let impWorker: Worker | null = null;
-let improvements: { u: Unit; b: Build; cur: Stats; curScore: number }[] = [];
+let improvements: { u: Unit; b: Build; cur: Stats; curScore: number; weights: Weights }[] = [];
+let gemTips: { u: Unit; weights: Weights; worn: Rune[]; gain: number }[] = [];
 const ALL_ONE = Object.fromEntries(SW.STATS.map((s) => [s, 1])) as Weights;
 function improveAll() {
   const jobs = data!.units.flatMap((u) => {
@@ -203,6 +198,9 @@ function improveAll() {
     const runes = data!.runes.filter((r) => r.owner === null || r.owner === u.id).map((r) => ({ ...r, vec: SW.runeVec(r, false) }));
     return [{ u, ev, weights, msg: { base: u.base, extra: u.extra, runes, mainStats, sets: wornSetIds(ev.sets), weights, mins, topK: 1 } }];
   });
+  // Gems on the runes worn now, with the same inferred weights (a SPD/HP/DEF monster gets defensive gems).
+  gemTips = jobs.map(({ u, ev, weights }) => ({ u, weights, worn: ev.worn, gain: ev.worn.reduce((a, r) => a + (SW.bestGem(u.base, weights, r)?.gain || 0), 0) }))
+    .filter((x) => x.gain > 0).sort((a, b) => b.gain - a.gain);
   impWorker?.terminate();
   const w = impWorker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
   improvements = []; showImprovements();
@@ -214,15 +212,23 @@ function improveAll() {
     const b: Build | undefined = msg.res?.results[0];
     const curScore = SW.score(u.base, weights, ev.stats);
     const same = b && b.runes.every((r) => r.owner === u.id);
-    if (b && !same && b.score - curScore > 0.05) { improvements.push({ u, b, cur: ev.stats, curScore }); showImprovements(); }
+    if (b && !same && b.score - curScore > 0.05) { improvements.push({ u, b, cur: ev.stats, curScore, weights }); showImprovements(); }
     progress();
     if (i < jobs.length) w.postMessage(jobs[i].msg); else { w.terminate(); if (impWorker === w) impWorker = null; showImprovements(); }
   };
   if (jobs.length) w.postMessage(jobs[0].msg);
 }
 $('impRun').onclick = improveAll;
+function gemList() {
+  if (!gemTips.length) return '';
+  return `<h3>${t('gemTitle')}</h3><p class="muted">${t('gemHelp')}</p>` + gemTips.map((x) => {
+    const tips = [...x.worn].sort((a, b) => a.slot - b.slot).map((r) => [r.slot, gemHint(x.u, x.weights, r)]).filter(([, g]) => g);
+    return card(`${unitIcon(x.u)} ${esc(`${unitName(x.u)} ${x.u.stars}★`)} — ${t('gain')} <span class="up">+${x.gain.toFixed(2)}</span>`,
+      `<div class="withRunes">${runeLayout(x.u, x.worn, (r) => gemExtra(x.u, x.weights, r))}<ul class="gems">${tips.map(([slot, g]) => `<li>Slot ${slot} — ${g}</li>`).join('')}</ul></div>`);
+  }).join('');
+}
 function showImprovements() {
   const sorted = [...improvements].sort((a, b) => (b.b.score - b.curScore) - (a.b.score - a.curScore));
-  $('impResults').innerHTML = !sorted.length && !impWorker && impStatus() ? `<p>${t('improveNone')}</p>`
-    : sorted.map((x) => buildCard(x.u, x.b, esc(`${unitName(x.u)} ${x.u.stars}★ ${t('level')}${x.u.level}`), x.cur, x.curScore)).join('');
+  $('impResults').innerHTML = (!sorted.length && !impWorker && impStatus() ? `<p>${t('improveNone')}</p>`
+    : sorted.map((x) => buildCard(x.u, x.b, esc(`${unitName(x.u)} ${x.u.stars}★ ${t('level')}${x.u.level}`), x.cur, x.curScore, x.weights)).join('')) + gemList();
 }
