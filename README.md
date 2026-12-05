@@ -39,3 +39,11 @@ Pousse le projet sur la branche `main` d'un dépôt GitHub, puis dans *Settings 
 - `src/worker.js` : lance la recherche hors du thread de la page.
 - `src/main.js`, `index.html`, `src/style.css` : l'interface.
 - `src/names.js` : noms des monstres, repris de SW Exporter.
+
+## Contribuer
+
+Les contributions sont les bienvenues : ouvre une issue ou une pull request. En proposant du code, tu acceptes qu'il soit publié sous la même licence que le projet.
+
+## Licence
+
+[PolyForm Noncommercial 1.0.0](LICENSE) : tu peux utiliser, modifier et partager ce code gratuitement pour tout usage non commercial (perso, associatif, recherche…). Toute utilisation commerciale (vente, service payant, intégration dans un produit commercial) est interdite sans l'accord de l'auteur.
