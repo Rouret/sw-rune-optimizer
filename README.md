@@ -23,11 +23,9 @@ Pas encore pris en compte : totem, leader skill, sous-stats d'artefacts, gemmes 
 ```bash
 npm install
 npm run dev        # serveur local
-npm test           # formule vérifiée à la main + optimiseur comparé à la force brute
+npm test           # tests de chaque fonction du moteur (node:test), dont l'optimiseur comparé à la force brute
 npm run build      # site statique dans dist/
 ```
-
-`node test/engine.test.js chemin/vers/export.json` lance aussi quelques optimisations sur un vrai export.
 
 ## Mise en ligne (GitHub Pages)
 

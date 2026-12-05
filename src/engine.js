@@ -90,7 +90,7 @@ function runeVec(r, project15) {
 }
 
 // In-game: % bonuses are summed then applied to the base stat once, rounded up (as SWARFARM does).
-// shortcut: SPD rounding (ceil) is unverified in game; compare "stats actuelles" with the game to confirm.
+// shortcut: SPD rounding (ceil) is unverified in game; compare the "Current" stats row with the game to confirm.
 function finalStats(base, v) {
   return {
     hp: base.hp + v[0] + Math.ceil(base.hp * v[1] / 100),
@@ -156,7 +156,8 @@ function optimize(o) {
   const base = o.base, extra = o.extra || new Float64Array(VLEN), topK = o.topK || 10;
   const B = STATS.map((s) => base[s]);
   const W = normWeights(base, o.weights);
-  if (!W.some((w) => w > 0)) throw new Error('noWeight') // message key, translated by the UI;
+  // Errors carry a message key; the UI translates it.
+  if (!W.some((w) => w > 0)) throw new Error('noWeight');
   const lin = (u) => { let x = 0; for (let i = 0; i < 8; i++) x += W[i] * u[i]; return x; };
   // linA = same without capped stats (crit rate/RES/ACC), which get their own capped bound.
   const linA = (u) => { let x = 0; for (let i = 0; i < 8; i++) if (CAP[i] === Infinity) x += W[i] * u[i]; return x; };
