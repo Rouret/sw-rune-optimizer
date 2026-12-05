@@ -12,3 +12,4 @@ fieldset { margin: 0; border: 1px solid #bbb; } legend { font-weight: bold; }
 .langs { float: right; display: flex; gap: 6px; margin-top: 8px; }
 .langs button { padding: 3px; border: 2px solid transparent; background: none; cursor: pointer; line-height: 0; }
 .langs button[aria-pressed="true"] { border-color: #333; }
+.build summary { cursor: pointer; margin-top: 6px; }

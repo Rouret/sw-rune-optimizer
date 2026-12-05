@@ -14,16 +14,19 @@ Optimiseur de runes Summoners War gratuit, qui tourne entièrement dans le navig
 
 - **Stats finales** : base + bonus fixes + arrondi supérieur de (base × somme des %), plus les bonus de set et la stat principale des artefacts. PV de base = `con × 15`.
 - **Score** : pour chaque stat avec un poids, le nombre de « jets max » de sous-stat 6★ gagnés sur la stat de base, multiplié par le poids. Un jet max vaut 8 % de la base pour PV/ATK/DEF, 6 VIT, 6 taux crit, 7 dégâts crit, 8 RES, 8 PRÉ. Le taux crit, la RES et la PRÉ sont plafonnés à 100.
-- **Recherche exacte** (branch and bound) : renvoie toujours le vrai top N, sans approximation. Les combinaisons qui ne peuvent plus battre le top N sont coupées tôt (sets encore complétables, minimums atteignables, plafonds). Le calcul tourne dans un Web Worker.
+- **Recherche exacte** (branch and bound) : renvoie toujours le vrai top N, sans approximation. Les combinaisons qui ne peuvent plus battre le top N sont coupées tôt (sets encore complétables, minimums atteignables, plafonds). Le calcul est écrit en Rust, compilé en WebAssembly, et tourne dans un Web Worker.
 
 Pas encore pris en compte : totem, leader skill, sous-stats d'artefacts, gemmes et meules futures.
 
 ## Développement
 
+Prérequis : Node 24+ et Rust avec la cible WebAssembly (`rustup target add wasm32-unknown-unknown`).
+
 ```bash
 npm install
-npm run dev        # serveur local
-npm test           # tests de chaque fonction du moteur (node:test), dont l'optimiseur comparé à la force brute
+npm run dev        # compile le Rust puis lance le serveur local
+npm run wasm       # recompile seulement le Rust (rust/src/lib.rs)
+npm test           # tests du moteur (node:test), dont l'optimiseur Rust comparé à la force brute
 npm run build      # site statique dans dist/
 ```
 
@@ -33,10 +36,12 @@ Pousse le projet sur la branche `main` d'un dépôt GitHub, puis dans *Settings 
 
 ## Structure
 
-- `src/engine.js` : tous les calculs (stats, sets, score, recherche). Aucune dépendance au DOM.
-- `src/worker.js` : lance la recherche hors du thread de la page.
-- `src/main.js`, `index.html`, `src/style.css` : l'interface.
-- `src/names.js` : noms des monstres, repris de SW Exporter.
+- `src/engine.ts` : stats, sets, score. Aucune dépendance au DOM.
+- `rust/src/lib.rs` : la recherche (branch and bound), compilée en WebAssembly.
+- `src/optimizer.ts` : passe les données au WebAssembly et relit les builds.
+- `src/worker.ts` : lance la recherche hors du thread de la page.
+- `src/main.ts`, `index.html`, `src/style.css` : l'interface.
+- `src/names.ts` : noms des monstres, repris de SW Exporter.
 
 ## Contribuer
 

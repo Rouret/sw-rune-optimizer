@@ -1,9 +1,10 @@
 // UI texts in French and English. Set names stay in English in both (what the community uses).
-const TEXT = {
-  fr: {
+const fr = {
     privacy: "Tout tourne dans ton navigateur : le fichier n'est envoyé nulle part.",
     fileLabel: 'Export SW Exporter (.json) :',
     monster: 'Monstre',
+    searchMonster: 'Rechercher un monstre…',
+    runeDetails: 'Détail des runes',
     runesUsable: 'Runes utilisables',
     equipped: "Inclure les runes équipées sur d'autres monstres",
     project: 'Compter la stat principale à +15 (runes pas encore montées)',
@@ -19,7 +20,7 @@ const TEXT = {
     thStat: 'Stat', thWeight: 'Poids (0 = ignorée)', thMin: 'Minimum (vide = aucun)', thCurrent: 'Actuel',
     run: 'Optimiser',
     running: 'Calcul… (cliquer à nouveau relance)',
-    done: (ms, nodes, cands) => `${ms} ms, ${nodes} combinaisons partielles explorées, runes candidates par slot : ${cands}`,
+    done: (ms: number, nodes: number, cands: string) => `${ms} ms, ${nodes} combinaisons partielles explorées, runes candidates par slot : ${cands}`,
     unreadable: 'Fichier illisible : ',
     noWeight: 'Choisis au moins une stat à optimiser (poids > 0).',
     tooManyPieces: 'Trop de pièces de set demandées (plus de 6).',
@@ -27,19 +28,21 @@ const TEXT = {
     currentScore: 'Score du build actuel :',
     noSet: 'aucun set',
     base: 'Base', current: 'Actuel', newRow: 'Nouveau',
-    currentWorn: (n) => `Actuel (${n} runes + artefacts)`,
+    currentWorn: (n: number) => `Actuel (${n} runes + artefacts)`,
     level: 'niv.',
-    inventory: 'inventaire', onThisMonster: 'déjà sur ce monstre', onOther: (name) => `sur ${name}`,
+    inventory: 'inventaire', onThisMonster: 'déjà sur ce monstre', onOther: (name: string) => `sur ${name}`,
     innate: 'inné',
     stats: { hp: 'PV', atk: 'ATK', def: 'DEF', spd: 'VIT', cr: 'Taux crit', cd: 'Dgt crit', res: 'RES', acc: 'PRÉ' },
     eff: { 1: 'PV', 2: 'PV%', 3: 'ATK', 4: 'ATK%', 5: 'DEF', 6: 'DEF%', 8: 'VIT', 9: 'Taux crit', 10: 'Dgt crit', 11: 'RES', 12: 'PRÉ' },
     attrs: { 1: 'Eau', 2: 'Feu', 3: 'Vent', 4: 'Lumière', 5: 'Ténèbres' },
     unknownMonster: 'Monstre',
-  },
-  en: {
+};
+const en: typeof fr = {
     privacy: 'Everything runs in your browser: the file is never sent anywhere.',
     fileLabel: 'SW Exporter export (.json):',
     monster: 'Monster',
+    searchMonster: 'Search a monster…',
+    runeDetails: 'Rune details',
     runesUsable: 'Usable runes',
     equipped: 'Include runes equipped on other monsters',
     project: 'Count the main stat at +15 (runes not upgraded yet)',
@@ -71,18 +74,20 @@ const TEXT = {
     eff: { 1: 'HP', 2: 'HP%', 3: 'ATK', 4: 'ATK%', 5: 'DEF', 6: 'DEF%', 8: 'SPD', 9: 'CRI Rate', 10: 'CRI Dmg', 11: 'RES', 12: 'ACC' },
     attrs: { 1: 'Water', 2: 'Fire', 3: 'Wind', 4: 'Light', 5: 'Dark' },
     unknownMonster: 'Monster',
-  },
 };
+export type Lang = 'fr' | 'en';
+export type TextKey = keyof typeof fr;
+const TEXT: Record<Lang, typeof fr> = { fr, en };
 
-let lang = localStorage.getItem('lang') || (navigator.language.startsWith('fr') ? 'fr' : 'en');
+let lang: Lang = (localStorage.getItem('lang') as Lang) || (navigator.language.startsWith('fr') ? 'fr' : 'en');
 
 export const getLang = () => lang;
-export const t = (key) => TEXT[lang][key];
+export const t = <K extends TextKey>(key: K) => TEXT[lang][key];
 
-export function setLang(l) {
+export function setLang(l: Lang) {
   lang = l;
   localStorage.setItem('lang', l);
   document.documentElement.lang = l;
-  for (const el of document.querySelectorAll('[data-i18n]')) el.innerHTML = t(el.dataset.i18n);
-  for (const b of document.querySelectorAll('[data-lang]')) b.setAttribute('aria-pressed', b.dataset.lang === l);
+  for (const el of document.querySelectorAll<HTMLElement>('[data-i18n]')) el.innerHTML = t(el.dataset.i18n as TextKey) as string;
+  for (const b of document.querySelectorAll<HTMLElement>('[data-lang]')) b.setAttribute('aria-pressed', String(b.dataset.lang === l));
 }

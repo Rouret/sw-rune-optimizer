@@ -1,15 +1,21 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import * as SW from '../src/engine.js';
+import { readFileSync } from 'node:fs';
+import * as SW from '../src/engine.ts';
+import type { Rune, Stats, Weights, Stat } from '../src/engine.ts';
+import { optimize, useWasm, type OptimizeInput } from '../src/optimizer.ts';
+
+useWasm(new WebAssembly.Instance(new WebAssembly.Module(readFileSync(new URL('../rust/target/wasm32-unknown-unknown/release/sw_optimizer.wasm', import.meta.url)))));
 
 const ZERO = () => new Float64Array(SW.VLEN);
-const BASE = { hp: 9870, atk: 714, def: 604, spd: 101, cr: 15, cd: 50, res: 15, acc: 0 };
+const BASE: Stats = { hp: 9870, atk: 714, def: 604, spd: 101, cr: 15, cd: 50, res: 15, acc: 0 };
 // Rune in the parsed format (see parseExport)
-const R = (slot, set, main, subs = [], level = 15, extra = {}) => ({ slot, set, stars: 6, level, main, prefix: [0, 0], subs, ...extra });
+const R = (slot: number, set: number, main: number[], subs: number[][] = [], level = 15, extra: Partial<Rune> = {}): Rune =>
+  ({ id: 0, ancient: false, owner: null, slot, set, stars: 6, level, main, prefix: [0, 0], subs, ...extra });
 // Vector with only the given indices set, e.g. vec({ 1: 15 }) = HP% 15
-const vec = (o) => { const v = ZERO(); for (const k in o) v[k] = o[k]; return v; };
-const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
-const setCounts = (o) => { const c = new Int8Array(128); for (const k in o) c[k] = o[k]; return c; };
+const vec = (o: Record<number, number>) => { const v = ZERO(); for (const k in o) v[k] = o[k]; return v; };
+const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
+const setCounts = (o: Record<number, number>) => { const c = new Int8Array(128); for (const k in o) c[k] = o[k]; return c; };
 
 describe('baseOf', () => {
   it('reads base stats, with HP = con × 15', () => {
@@ -30,7 +36,7 @@ describe('artifactVec', () => {
 });
 
 describe('parseExport', () => {
-  const raw = (id, cls, extra = {}) => ({ rune_id: id, slot_no: 2, set_id: 3, class: cls, upgrade_curr: 15, pri_eff: [8, 42], prefix_eff: [0, 0], sec_eff: [], ...extra });
+  const raw = (id: number, cls: number, extra = {}) => ({ rune_id: id, slot_no: 2, set_id: 3, class: cls, upgrade_curr: 15, pri_eff: [8, 42], prefix_eff: [0, 0], sec_eff: [], ...extra });
   const unit = { unit_id: 7, unit_master_id: 10111, unit_level: 40, class: 6, con: 1, atk: 1, def: 1, spd: 1, critical_rate: 15, critical_damage: 50, resist: 15, accuracy: 0, artifacts: [{ pri_effect: [101, 100] }] };
 
   it('keeps inventory runes unowned and equipped runes owned by their unit', () => {
@@ -97,7 +103,7 @@ describe('addSetBonuses', () => {
 });
 
 describe('evaluate', () => {
-  const run = (sets) => SW.evaluate(BASE, ZERO(), sets.map(() => ZERO()), sets);
+  const run = (sets: number[]) => SW.evaluate(BASE, ZERO(), sets.map(() => ZERO()), sets);
   it('uses Intangible to complete a set', () => {
     assert.deepEqual(run([3, 3, 3, 25, 1, 1]).sets.sort(), ['Energy', 'Swift']);
   });
@@ -152,7 +158,7 @@ describe('optimize', () => {
     runes.forEach((r, i) => { r.id = i; r.vec = SW.runeVec(r, true); });
     return runes;
   };
-  const go = (o) => SW.optimize({ base: BASE, runes: pool(), weights: { spd: 1 }, ...o });
+  const go = (o: Partial<OptimizeInput>) => optimize({ base: BASE, runes: pool(), weights: { spd: 1 }, ...o });
 
   it('throws message keys for invalid requests', () => {
     assert.throws(() => go({ weights: {} }), /noWeight/);
@@ -181,50 +187,50 @@ describe('optimize', () => {
 
   it('returns exactly the brute-force top K (300 random cases)', () => {
     let seed = 7;
-    const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
-    const pick = (a) => a[rnd(a.length)];
-    const MAIN = { 1: [3], 2: [2, 4, 6, 8, 1, 3], 3: [5], 4: [2, 4, 6, 9, 10], 5: [1], 6: [2, 4, 6, 11, 12] };
-    const SUB = { 1: 300, 2: 8, 3: 20, 4: 8, 5: 20, 6: 8, 8: 6, 9: 6, 10: 7, 11: 8, 12: 8 };
-    const base = { hp: 10995, atk: 659, def: 593, spd: 103, cr: 15, cd: 50, res: 15, acc: 0 };
+    const rnd = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+    const pick = <T>(a: T[]): T => a[rnd(a.length)];
+    const MAIN: Record<number, number[]> = { 1: [3], 2: [2, 4, 6, 8, 1, 3], 3: [5], 4: [2, 4, 6, 9, 10], 5: [1], 6: [2, 4, 6, 11, 12] };
+    const SUB: Record<number, number> = { 1: 300, 2: 8, 3: 20, 4: 8, 5: 20, 6: 8, 8: 6, 9: 6, 10: 7, 11: 8, 12: 8 };
+    const base: Stats = { hp: 10995, atk: 659, def: 593, spd: 103, cr: 15, cd: 50, res: 15, acc: 0 };
     const extra = SW.artifactVec([{ pri_effect: [101, 100] }]);
 
     for (let trial = 0; trial < 300; trial++) {
-      const runes = [];
+      const runes: Rune[] = [];
       for (let slot = 1; slot <= 6; slot++) for (let k = 0; k < 4 + rnd(3); k++) {
-        const subs = [];
+        const subs: number[][] = [];
         for (let s = 0; s < 4; s++) { const type = +pick(Object.keys(SUB)); subs.push([type, 1 + rnd(SUB[type] * 3), 0, rnd(3) ? 0 : rnd(5)]); }
-        const r = { id: runes.length, slot, set: pick([1, 3, 4, 5, 8, 13, 25, 2, 19]), stars: 6, level: pick([0, 12, 15]), main: [pick(MAIN[slot]), 0], prefix: [0, 0], subs };
+        const r: Rune = { id: runes.length, ancient: false, owner: null, slot, set: pick([1, 3, 4, 5, 8, 13, 25, 2, 19]), stars: 6, level: pick([0, 12, 15]), main: [pick(MAIN[slot]), 0], prefix: [0, 0], subs };
         r.main[1] = SW.MAIN_MAX[r.main[0]][6];
         r.vec = SW.runeVec(r, true);
         runes.push(r);
       }
-      const weights = {};
+      const weights: Weights = {};
       for (const s of SW.STATS) if (rnd(3) === 0) weights[s] = 1 + rnd(3);
       if (!Object.keys(weights).length) weights.cr = 1;
-      const sets = pick([[], [3], [1, 4], [5], [13, 4], [1, 1, 1], [8]]);
-      const mins = rnd(2) ? {} : { [pick(SW.STATS)]: pick([30, 60, 150, 20000]) };
+      const sets = pick<number[]>([[], [3], [1, 4], [5], [13, 4], [1, 1, 1], [8]]);
+      const mins: Weights = rnd(2) ? {} : { [pick(SW.STATS)]: pick([30, 60, 150, 20000]) };
       const topK = 1 + rnd(8);
 
       // Brute force over every combination, written independently of optimize()
-      const req = {};
+      const req: Record<number, number> = {};
       for (const id of sets) req[id] = (req[id] || 0) + SW.SETS[id].n;
       const bySlot = [1, 2, 3, 4, 5, 6].map((s) => runes.filter((r) => r.slot === s));
-      const all = [];
-      const rec = (d, chosen) => {
+      const all: number[] = [];
+      const rec = (d: number, chosen: Rune[]) => {
         if (d < 6) { for (const r of bySlot[d]) rec(d + 1, [...chosen, r]); return; }
         const counts = new Int8Array(128);
         chosen.forEach((r) => counts[r.set]++);
-        const opts = [null];
-        if (counts[25]) for (const id in SW.SETS) if (SW.SETS[id].n && counts[id]) opts.push(+id);
+        const opts: (number | null)[] = [null];
+        if (counts[25]) for (const [id, s] of Object.entries(SW.SETS)) if (s.n && counts[+id]) opts.push(+id);
         let best = -Infinity;
         for (const o of opts) {
           if (o !== null) counts[o]++;
-          if (Object.keys(req).every((id) => counts[id] >= req[id])) {
+          if (Object.keys(req).every((id) => counts[+id] >= req[+id])) {
             const v = Float64Array.from(extra);
-            chosen.forEach((r) => r.vec.forEach((x, i) => { v[i] += x; }));
+            chosen.forEach((r) => r.vec!.forEach((x, i) => { v[i] += x; }));
             SW.addSetBonuses(counts, v);
             const st = SW.finalStats(base, v);
-            if (Object.keys(mins).every((s) => st[s] >= mins[s])) best = Math.max(best, SW.score(base, weights, st));
+            if ((Object.keys(mins) as Stat[]).every((s) => st[s] >= mins[s]!)) best = Math.max(best, SW.score(base, weights, st));
           }
           if (o !== null) counts[o]--;
         }
@@ -232,7 +238,7 @@ describe('optimize', () => {
       };
       rec(0, []);
       const expected = all.sort((a, b) => b - a).slice(0, topK);
-      const got = SW.optimize({ base, extra, runes, sets, weights, mins, topK }).results.map((x) => x.score);
+      const got = optimize({ base, extra, runes, sets, weights, mins, topK }).results.map((x) => x.score);
       assert.equal(got.length, expected.length, `trial ${trial} count`);
       got.forEach((g, i) => assert.ok(Math.abs(g - expected[i]) < 1e-9, `trial ${trial} #${i}: ${g} vs ${expected[i]}`));
     }

@@ -5,12 +5,15 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "wasm": "cargo build --release --target wasm32-unknown-unknown --manifest-path rust/Cargo.toml",
+    "dev": "npm run wasm && vite",
+    "build": "npm run wasm && tsc && vite build",
     "preview": "vite preview",
-    "test": "node --test"
+    "test": "npm run wasm && node --test"
   },
   "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
     "vite": "^8.4.1"
   }
 }
