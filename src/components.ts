@@ -74,14 +74,21 @@ export const statLabel = (s: Stat) => statIcon(s) + esc(t('stats')[s]);
 // Rune effect type → stat (1 HP, 2 HP%, 3 ATK, 4 ATK%, 5 DEF, 6 DEF%, 8 SPD, 9 CR, 10 CD, 11 RES, 12 ACC)
 const EFF_STAT: Record<number, Stat> = { 1: 'hp', 2: 'hp', 3: 'atk', 4: 'atk', 5: 'def', 6: 'def', 8: 'spd', 9: 'cr', 10: 'cd', 11: 'res', 12: 'acc' };
 
-function runeTip(r: Rune, extra: string) {
-  const set = SW.SETS[r.set];
-  // One line per stat: name left, value right; gemmed substat and grind bonus get their own badges.
-  const row = ([type, v, gem, grind]: number[], cls = '', label = '') => `<div class="tip-row ${cls}"><span>${EFF_STAT[type] ? statIcon(EFF_STAT[type]) : ''}${label}${esc(t('eff')[type as 1])}${gem ? ` <i class="badge gem">◆ ${t('gemmed')}</i>` : ''}</span>
+// One line per stat: name left, value right; gemmed substat and grind bonus get their own badges.
+const row = ([type, v, gem, grind]: number[], cls = '', label = '') => `<div class="tip-row ${cls}"><span>${EFF_STAT[type] ? statIcon(EFF_STAT[type]) : ''}${label}${esc(t('eff')[type as 1])}${gem ? ` <i class="badge gem">◆ ${t('gemmed')}</i>` : ''}</span>
     <span>+${v}${grind ? ` <i class="badge grind">+${grind} ${t('grind')}</i>` : ''}</span></div>`;
-  return `<div class="tip-src"><div class="tip-head">${set ? setIcon(set.name) + set.name : 'Set ' + r.set} ${r.stars}★${r.ancient ? ' A' : ''} +${r.level}</div>
+const runeHead = (r: Rune) => { const set = SW.SETS[r.set]; return `${set ? setIcon(set.name) + set.name : 'Set ' + r.set} ${r.stars}★${r.ancient ? ' A' : ''} +${r.level}`; };
+function runeTip(r: Rune, extra: string) {
+  return `<div class="tip-src"><div class="tip-head">${runeHead(r)}</div>
     ${row(r.main, 'main')}${r.prefix && r.prefix[0] ? row(r.prefix, 'muted', t('innate') + ' ') : ''}
     <div class="tip-subs">${r.subs.filter((x) => x[0]).map((x) => row(x)).join('')}</div>${extra}</div>`;
+}
+// Rune before → after a legend gem: the replaced substat struck in red, the new one in green.
+export function gemSwap(r: Rune, g: SW.Gem) {
+  const subs = (after: boolean) => r.subs.map((x, i) => !x[0] ? '' : i !== g.sub ? row(x) : after ? row([g.to, g.value, 1, 0], 'in') : row(x, 'out')).join('');
+  return `<div class="swap"><div class="swap-head">Slot ${r.slot} · ${runeHead(r)} · ${esc(t('eff')[r.main[0] as 1])} +${r.main[1]}${r.prefix && r.prefix[0] ? ` <span class="muted">(${t('innate')} ${esc(t('eff')[r.prefix[0] as 1])} +${r.prefix[1]})</span>` : ''}</div>
+    <div class="swap-cols"><div><b>${t('before')}</b>${subs(false)}</div><div class="swap-arrow">→</div><div><b>${t('after')}</b>${subs(true)}</div></div>
+    <div class="swap-gain">${t('gain')} <span class="up">+${g.gain.toFixed(2)}</span></div></div>`;
 }
 export function runeLayout(u: Unit, runes: Rune[], extra: (r: Rune) => string = () => '') {
   const bySlot = new Map(runes.map((r) => [r.slot, r]));

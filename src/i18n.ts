@@ -45,6 +45,8 @@ const fr = {
     gain: 'gain',
     gem: 'Gemme :',
     gemTitle: 'Gemmes conseillées sur les runes portées',
+    before: 'Avant', after: 'Après',
+    notMaxed: (n: number) => `⚠ Attention : ${n} rune${n > 1 ? 's' : ''} équipée${n > 1 ? 's' : ''} pas en +15. Monte-les avant de comparer, sinon les stats sont sous-estimées.`,
     gemHelp: "Meilleure gemme légendaire par rune, selon le profil déduit du build (ex. VIT/PV/DEF → gemmes défensives). Une seule gemme par rune : si elle en a déjà une, seule cette sous-stat peut changer. La sous-stat remplacée perd sa meule. Gain en jets max, comme le score.",
 };
 const en: typeof fr = {
@@ -93,6 +95,8 @@ const en: typeof fr = {
     gain: 'gain',
     gem: 'Gem:',
     gemTitle: 'Suggested gems on worn runes',
+    before: 'Before', after: 'After',
+    notMaxed: (n) => `⚠ Warning: ${n} equipped rune${n > 1 ? 's are' : ' is'} not +15. Upgrade ${n > 1 ? 'them' : 'it'} before comparing, otherwise stats are underestimated.`,
     gemHelp: 'Best legend gem per rune, from the profile inferred from the build (e.g. SPD/HP/DEF → defensive gems). One gem per rune: if it already has one, only that substat can change. The replaced substat loses its grind. Gain in max rolls, like the score.',
 };
 export type Lang = 'fr' | 'en';

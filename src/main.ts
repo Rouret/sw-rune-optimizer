@@ -2,7 +2,7 @@ import './style.css';
 import * as SW from './engine.ts';
 import type { Rune, Unit, Stats, Weights, Stat } from './engine.ts';
 import type { Build } from './optimizer.ts';
-import { $, esc, unitName, unitIcon, setIcon, setsHtml, iconSelect, syncPickers, runeLayout, card, statLabel } from './components.ts';
+import { $, esc, unitName, unitIcon, setIcon, setsHtml, iconSelect, syncPickers, runeLayout, card, statLabel, gemSwap } from './components.ts';
 import { t, getLang, setLang, type TextKey, type Lang } from './i18n.ts';
 
 let data: { units: Unit[]; runes: Rune[]; unitById: Map<number, Unit> } | null = null;
@@ -222,13 +222,23 @@ $('impRun').onclick = improveAll;
 function gemList() {
   if (!gemTips.length) return '';
   return `<h3>${t('gemTitle')}</h3><p class="muted">${t('gemHelp')}</p>` + gemTips.map((x) => {
-    const tips = [...x.worn].sort((a, b) => a.slot - b.slot).map((r) => [r.slot, gemHint(x.u, x.weights, r)]).filter(([, g]) => g);
+    const swaps = [...x.worn].sort((a, b) => a.slot - b.slot).map((r) => { const g = SW.bestGem(x.u.base, x.weights, r); return g ? gemSwap(r, g) : ''; }).join('');
     return card(`${unitIcon(x.u)} ${esc(`${unitName(x.u)} ${x.u.stars}★`)} — ${t('gain')} <span class="up">+${x.gain.toFixed(2)}</span>`,
-      `<div class="withRunes">${runeLayout(x.u, x.worn, (r) => gemExtra(x.u, x.weights, r))}<ul class="gems">${tips.map(([slot, g]) => `<li>Slot ${slot} — ${g}</li>`).join('')}</ul></div>`);
+      `<div class="withRunes">${runeLayout(x.u, x.worn, (r) => gemExtra(x.u, x.weights, r))}<div class="swaps">${swaps}</div></div>`);
   }).join('');
+}
+// Red banner listing equipped runes below +15, per monster: "Monster: slot 2 (+12), slot 5 (+9)".
+function notMaxedBanner() {
+  const low = data!.runes.filter((r) => r.owner !== null && r.level < 15);
+  if (!low.length) return '';
+  const owners = [...new Set(low.map((r) => r.owner!))];
+  return `<div class="alert"><b>${t('notMaxed')(low.length)}</b><ul>${owners.map((id) => {
+    const u = data!.unitById.get(id)!;
+    return `<li>${unitIcon(u, 24)}${esc(unitName(u))} : ${low.filter((r) => r.owner === id).sort((a, b) => a.slot - b.slot).map((r) => `slot ${r.slot} (+${r.level})`).join(', ')}</li>`;
+  }).join('')}</ul></div>`;
 }
 function showImprovements() {
   const sorted = [...improvements].sort((a, b) => (b.b.score - b.curScore) - (a.b.score - a.curScore));
-  $('impResults').innerHTML = (!sorted.length && !impWorker && impStatus() ? `<p>${t('improveNone')}</p>`
+  $('impResults').innerHTML = (impStatus() ? notMaxedBanner() : '') + (!sorted.length && !impWorker && impStatus() ? `<p>${t('improveNone')}</p>`
     : sorted.map((x) => buildCard(x.u, x.b, esc(`${unitName(x.u)} ${x.u.stars}★ ${t('level')}${x.u.level}`), x.cur, x.curScore, x.weights)).join('')) + gemList();
 }
