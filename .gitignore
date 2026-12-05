@@ -1,0 +1,6 @@
+node_modules/
+dist/
+# never commit a game export: it contains your session key
+*.json
+!package.json
+!package-lock.json

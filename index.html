@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>SW Rune Optimizer</title>
+</head>
+<body>
+<h1>SW Rune Optimizer</h1>
+<p class="muted">Tout tourne dans ton navigateur : le fichier n'est envoyé nulle part.</p>
+
+<p>Export SW Exporter (.json) : <input type="file" id="file" accept=".json"></p>
+
+<div id="main" hidden>
+  <fieldset><legend>Monstre</legend>
+    <select id="unit"></select>
+    <div id="current"></div>
+  </fieldset>
+
+  <div class="grid">
+  <fieldset><legend>Runes utilisables</legend>
+    <label><input type="checkbox" id="equipped"> Inclure les runes équipées sur d'autres monstres</label><br>
+    <label><input type="checkbox" id="project" checked> Compter la stat principale à +15 (runes pas encore montées)</label><br>
+    <label>Niveau minimum <input type="number" id="minLevel" value="0" min="0" max="15" style="width:4em"></label>
+    <label>Nombre de résultats <input type="number" id="topK" value="10" min="1" max="100" style="width:4em"></label>
+  </fieldset>
+
+  <fieldset><legend>Sets demandés</legend>
+    <select class="set"></select> <select class="set"></select> <select class="set"></select>
+  </fieldset>
+
+  <fieldset><legend>Stat principale (Ctrl+clic pour en choisir plusieurs, rien = toutes)</legend>
+    Slot 2 <select id="main2" multiple size="7"></select>
+    Slot 4 <select id="main4" multiple size="7"></select>
+    Slot 6 <select id="main6" multiple size="7"></select>
+  </fieldset>
+  </div>
+
+  <fieldset><legend>Objectif</legend>
+    <p class="muted">Comment le score est calculé : pour chaque stat avec un poids, on compte combien de « jets max » de sous-stat 6★ le build ajoute par rapport aux stats de base du monstre, puis on multiplie par le poids et on additionne.<br>
+    Un jet max vaut : 8 % de la stat de base pour PV/ATK/DEF, 6 VIT, 6 taux crit, 7 dégâts crit, 8 RES, 8 PRÉ.<br>
+    Exemple, poids VIT = 1 et dégâts crit = 2 : +60 VIT = 10 points, +70 dégâts crit = 10 jets × 2 = 20 points, score 30.<br>
+    Le score n'est donc <b>pas sur 100</b> : il sert à comparer les builds entre eux (et avec le build actuel, affiché dans les résultats). Le taux crit, la RES et la PRÉ ne rapportent plus rien au-delà de 100. Le minimum, lui, élimine les builds en dessous sans changer le score.</p>
+    <table id="goals"><tr><th>Stat</th><th>Poids (0 = ignorée)</th><th>Minimum (vide = aucun)</th><th>Actuel</th></tr></table>
+  </fieldset>
+
+  <button id="run">Optimiser</button> <span id="status"></span>
+  <div id="results"></div>
+</div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

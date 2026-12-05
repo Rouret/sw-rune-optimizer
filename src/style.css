@@ -1,0 +1,11 @@
+body { font-family: sans-serif; font-size: 14px; margin: 16px auto; max-width: 1200px; padding: 0 12px; }
+table { border-collapse: collapse; } td, th { border: 1px solid #ccc; padding: 3px 8px; text-align: left; }
+th { background: #f2f2f2; } td.num { text-align: right; font-variant-numeric: tabular-nums; }
+fieldset { margin: 0; border: 1px solid #bbb; } legend { font-weight: bold; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 12px; margin: 12px 0; }
+.err { color: #b00; } .muted { color: #666; } .up { color: #080; } .down { color: #c00; }
+#goals tr.on td { background: #eaf3ff; font-weight: bold; }
+#goals input[type=range] { width: 120px; vertical-align: middle; }
+#run { font-size: 16px; padding: 6px 20px; }
+.build { border: 1px solid #bbb; padding: 4px 12px 12px; margin: 12px 0; }
+.build h3 { margin: 8px 0; font-size: 16px; } .build table { margin-top: 6px; }
