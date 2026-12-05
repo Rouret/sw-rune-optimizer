@@ -276,3 +276,23 @@ describe('bestGrind', () => {
     assert.equal(SW.bestGrind(BASE, { spd: 1, cr: 1 }, r), null);
   });
 });
+
+describe('owned crafts', () => {
+  const swiftAtkGrind = { grind: true, ancient: false, set: 3, stat: 3, grade: 5, amount: 1 };
+  const swiftSpdGrind = { grind: true, ancient: false, set: 3, stat: 8, grade: 4, amount: 1 };
+  it('parses craft codes', () => {
+    const { crafts } = SW.parseExport({ rune_craft_item_list: [{ craft_type: 2, craft_type_id: 30804, amount: 1 }, { craft_type: 6, craft_type_id: 40814, amount: 2 }] });
+    assert.deepEqual(crafts, [swiftSpdGrind, { grind: true, ancient: true, set: 4, stat: 8, grade: 4, amount: 2 }]);
+  });
+  it('suggests no gem without an owned gem for the set, and only owned grindstones that match a substat', () => {
+    const r = R(1, 3, [3, 160], [[12, 18, 0, 0], [9, 4, 0, 0], [4, 5, 0, 0], [2, 5, 0, 0]]); // the Swift slot 1 from the bug report
+    assert.equal(SW.bestGem(BASE, { spd: 1 }, r, [swiftAtkGrind, swiftSpdGrind]), null);
+    assert.equal(SW.bestGrind(BASE, { spd: 1, atk: 1 }, r, [swiftAtkGrind, swiftSpdGrind]), null); // no flat ATK nor SPD substat
+    const g = SW.bestGrind(BASE, { spd: 1 }, R(1, 3, [3, 160], [[8, 6, 0, 0]]), [swiftSpdGrind])!;
+    assert.equal(g.value, 4); // hero SPD grindstone: 3-4
+  });
+  it('ignores items of another set', () => {
+    const r = R(2, 1, [8, 42], [[8, 6, 0, 0]]);
+    assert.equal(SW.bestGrind(BASE, { spd: 1 }, r, [swiftSpdGrind]), null);
+  });
+});

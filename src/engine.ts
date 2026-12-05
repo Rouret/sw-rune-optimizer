@@ -10,6 +10,8 @@ export interface Rune {
   id: number; slot: number; set: number; stars: number; ancient: boolean; level: number;
   main: Effect; prefix: Effect | null; subs: Effect[]; owner: number | null; vec?: Float64Array;
 }
+// Owned enchanted gem / grindstone. Only fits runes of its set (any set if immemorial), ancient ones only ancient runes.
+export interface Craft { grind: boolean; ancient: boolean; set: number | null; stat: number; grade: number; amount: number }
 export interface Unit { id: number; masterId: number; level: number; stars: number; base: Stats; extra: Float64Array }
 interface SetDef { name: string; n: number; b?: [number, number] }
 // shortcut: the SW Exporter JSON is not validated field by field; add a schema if bad files start crashing the page.
@@ -82,14 +84,24 @@ function parseRune(r: Raw, owner: number | null): Rune {
   };
 }
 
-function parseExport(d: Raw): { units: Unit[]; runes: Rune[] } {
+// craft_type: 1 gem, 2 grindstone, 3/4 immemorial gem/grindstone, 5/6 ancient gem/grindstone.
+// craft_type_id = set * 10000 + stat * 100 + grade (2 magic … 5 legend, +10 when ancient).
+function parseCraft(c: Raw): Craft | null {
+  const type = c.craft_type, id = c.craft_type_id;
+  if (!(type >= 1 && type <= 6)) return null;
+  return { grind: type % 2 === 0, ancient: type >= 5, set: type === 3 || type === 4 ? null : Math.floor(id / 10000),
+    stat: Math.floor(id / 100) % 100, grade: id % 10, amount: c.amount ?? 1 };
+}
+
+function parseExport(d: Raw): { units: Unit[]; runes: Rune[]; crafts: Craft[] } {
   const units: Unit[] = [], runes: Rune[] = [];
+  const crafts = list(d.rune_craft_item_list).map(parseCraft).filter((c): c is Craft => !!c);
   for (const r of list(d.runes)) runes.push(parseRune(r, null));
   for (const u of list(d.unit_list)) {
     units.push({ id: u.unit_id, masterId: u.unit_master_id, level: u.unit_level, stars: u.class, base: baseOf(u), extra: artifactVec(u.artifacts) });
     for (const r of list(u.runes)) runes.push(parseRune(r, u.unit_id));
   }
-  return { units, runes };
+  return { units, runes, crafts };
 }
 
 // project15: count the main stat at its +15 value (substats stay as they are: future rolls are unknown).
@@ -156,9 +168,23 @@ function uOf(base: Stats, v: ArrayLike<number>): number[] {
     v[6] + base.spd * v[11] / 100, v[7], v[8], v[9], v[10]];
 }
 
-// Legend gem (enchanted gem) value by effect type; ancient gems only fit ancient runes.
-const GEM: Record<number, number> = { 1: 580, 2: 13, 3: 40, 4: 13, 5: 40, 6: 13, 8: 10, 9: 9, 10: 10, 11: 11, 12: 11 };
+// Enchanted gem max value by effect type, indexed by grade (2 magic, 3 rare, 4 hero, 5 legend); ancient legend has its own row.
+// shortcut: grades below legend and ancient grades below legend are unverified community values; fix here if the game disagrees.
+const GEM_MAX: Record<number, number[]> = {
+  1: [0, 0, 150, 220, 310, 580], 2: [0, 0, 7, 9, 11, 13], 3: [0, 0, 20, 25, 30, 40], 4: [0, 0, 7, 9, 11, 13],
+  5: [0, 0, 20, 25, 30, 40], 6: [0, 0, 7, 9, 11, 13], 8: [0, 0, 4, 6, 8, 10], 9: [0, 0, 4, 5, 7, 9],
+  10: [0, 0, 5, 6, 8, 10], 11: [0, 0, 6, 8, 9, 11], 12: [0, 0, 6, 8, 9, 11],
+};
 const GEM_ANCIENT: Record<number, number> = { 1: 640, 2: 15, 3: 50, 4: 15, 5: 50, 6: 15, 8: 11, 9: 10, 10: 12, 11: 13, 12: 13 };
+// Can this owned gem/grindstone go on this rune?
+const fits = (c: Craft, r: Rune, grind: boolean) => c.grind === grind && c.amount > 0 && (c.set === null || c.set === r.set) && (!c.ancient || r.ancient);
+// Candidate [stat, max value] pairs: owned items that fit the rune, or every legend item when crafts is undefined.
+function options(r: Rune, grind: boolean, crafts?: Craft[]): [number, number][] {
+  const table = grind ? GRIND_MAX : GEM_MAX;
+  if (!crafts) return Object.keys(table).map((k) => [+k, !grind && r.ancient ? GEM_ANCIENT[+k] : table[+k][5]]);
+  return crafts.filter((c) => fits(c, r, grind) && table[c.stat]?.[c.grade])
+    .map((c) => [c.stat, !grind && c.ancient && c.grade === 5 ? GEM_ANCIENT[c.stat] : table[c.stat][c.grade]]);
+}
 // Substats a slot can never roll: no DEF on slot 1, no ATK on slot 3.
 const BANNED: Record<number, number[]> = { 1: [5, 6], 3: [3, 4] };
 export interface Gem { sub: number; from: number; to: number; value: number; gain: number }
@@ -166,7 +192,8 @@ export interface Gem { sub: number; from: number; to: number; value: number; gai
 // Best single legend gem on a rune for these weights: swap one substat (only the gemmed one if the rune has a gem)
 // for a stat not already on the rune. The swapped substat loses its grind. gain is in score units (same as score()).
 // shortcut: ignores CR/RES/ACC caps at 100 and set bonuses; fine for ranking, overestimates a gem pushing past a cap.
-function bestGem(base: Stats, weights: Weights, r: Rune): Gem | null {
+// crafts: owned items to pick from (undefined = any legend gem).
+function bestGem(base: Stats, weights: Weights, r: Rune, crafts?: Craft[]): Gem | null {
   const W = normWeights(base, weights);
   const val = (v: Float64Array) => uOf(base, v).reduce((x, y, i) => x + y * W[i], 0);
   const present = [r.main[0], r.prefix?.[0], ...r.subs.map((s) => s[0])];
@@ -174,9 +201,8 @@ function bestGem(base: Stats, weights: Weights, r: Rune): Gem | null {
   let best: Gem | null = null;
   r.subs.forEach((s, i) => {
     if (!s[0] || (gemmed >= 0 && i !== gemmed)) return;
-    for (const to of Object.keys(GEM).map(Number)) {
+    for (const [to, value] of options(r, false, crafts)) {
       if (present.includes(to) || BANNED[r.slot]?.includes(to)) continue;
-      const value = (r.ancient ? GEM_ANCIENT : GEM)[to];
       const d = new Float64Array(VLEN);
       d[EFF[s[0]]] -= s[1] + (s[3] || 0);
       d[EFF[to]] += value;
@@ -187,16 +213,20 @@ function bestGem(base: Stats, weights: Weights, r: Rune): Gem | null {
   return best;
 }
 
-// Legend grindstone max by effect type (only HP/ATK/DEF and SPD can be ground). A new grind replaces the old one.
-// shortcut: ancient runes use the same values (ancient grindstones give a bit more); add GRIND_ANCIENT if it matters.
-const GRIND: Record<number, number> = { 1: 550, 2: 10, 3: 30, 4: 10, 5: 30, 6: 10, 8: 5 };
-// Best single legend grindstone on a rune: same Gem shape with from === to and value = the new grind.
-function bestGrind(base: Stats, weights: Weights, r: Rune): Gem | null {
+// Grindstone max by effect type and grade (only HP/ATK/DEF and SPD can be ground). A new grind replaces the old one.
+// shortcut: ancient grindstones use the normal values (they give a bit more); add an ancient table if it matters.
+const GRIND_MAX: Record<number, number[]> = {
+  1: [0, 0, 200, 250, 450, 550], 2: [0, 0, 5, 6, 7, 10], 3: [0, 0, 12, 18, 22, 30], 4: [0, 0, 5, 6, 7, 10],
+  5: [0, 0, 12, 18, 22, 30], 6: [0, 0, 5, 6, 7, 10], 8: [0, 0, 2, 3, 4, 5],
+};
+// Best single grindstone on a rune: same Gem shape with from === to and value = the new grind.
+function bestGrind(base: Stats, weights: Weights, r: Rune, crafts?: Craft[]): Gem | null {
   const W = normWeights(base, weights);
+  const opts = options(r, true, crafts);
   let best: Gem | null = null;
   r.subs.forEach((s, i) => {
-    const value = GRIND[s[0]];
-    if (!value || value <= (s[3] || 0)) return;
+    const value = Math.max(0, ...opts.filter(([st]) => st === s[0]).map(([, v]) => v));
+    if (value <= (s[3] || 0)) return;
     const d = new Float64Array(VLEN);
     d[EFF[s[0]]] = value - (s[3] || 0);
     const gain = uOf(base, d).reduce((x, y, k) => x + y * W[k], 0);

@@ -48,7 +48,7 @@ const fr = {
     gemTitle: 'Gemmes et meules conseillées sur les runes portées',
     before: 'Avant', after: 'Après',
     notMaxed: (n: number) => `⚠ Attention : ${n} rune${n > 1 ? 's' : ''} équipée${n > 1 ? 's' : ''} pas en +15. Monte-les avant de comparer, sinon les stats sont sous-estimées.`,
-    gemHelp: "Meilleure gemme légendaire par rune, selon le profil déduit du build (ex. VIT/PV/DEF → gemmes défensives). Une seule gemme par rune : si elle en a déjà une, seule cette sous-stat peut changer. La sous-stat remplacée perd sa meule. Meule légendaire (max PV +550, ATQ/DEF +30, % +10, VIT +5) sur la meilleure sous-stat PV/ATQ/DEF/VIT : elle remplace la meule actuelle si elle est plus forte. Gemme et meule sont proposées chacune de leur côté ; si elles visent la même sous-stat, choisis l'une ou l'autre. Gain en jets max, comme le score.",
+    gemHelp: "Seulement avec les gemmes et meules que tu possèdes (même set que la rune, anciennes sur runes anciennes), comptées à leur valeur max. Meilleure gemme par rune, selon le profil déduit du build (ex. VIT/PV/DEF → gemmes défensives). Une seule gemme par rune : si elle en a déjà une, seule cette sous-stat peut changer. La sous-stat remplacée perd sa meule. Meule sur la meilleure sous-stat PV/ATQ/DEF/VIT : elle remplace la meule actuelle si elle est plus forte. Gemme et meule sont proposées chacune de leur côté ; si elles visent la même sous-stat, choisis l'une ou l'autre. Gain en jets max, comme le score.",
 };
 const en: typeof fr = {
     privacy: 'Everything runs in your browser: the file is never sent anywhere.',
@@ -99,7 +99,7 @@ const en: typeof fr = {
     gemTitle: 'Suggested gems and grindstones on worn runes',
     before: 'Before', after: 'After',
     notMaxed: (n) => `⚠ Warning: ${n} equipped rune${n > 1 ? 's are' : ' is'} not +15. Upgrade ${n > 1 ? 'them' : 'it'} before comparing, otherwise stats are underestimated.`,
-    gemHelp: 'Best legend gem per rune, from the profile inferred from the build (e.g. SPD/HP/DEF → defensive gems). One gem per rune: if it already has one, only that substat can change. The replaced substat loses its grind. Legend grindstone (max HP +550, ATK/DEF +30, % +10, SPD +5) on the best HP/ATK/DEF/SPD substat: it replaces the current grind if stronger. Gem and grind are suggested separately; if they target the same substat, pick one. Gain in max rolls, like the score.',
+    gemHelp: 'Only with the gems and grindstones you own (same set as the rune, ancient ones on ancient runes), counted at their max value. Best gem per rune, from the profile inferred from the build (e.g. SPD/HP/DEF → defensive gems). One gem per rune: if it already has one, only that substat can change. The replaced substat loses its grind. Grindstone on the best HP/ATK/DEF/SPD substat: it replaces the current grind if stronger. Gem and grind are suggested separately; if they target the same substat, pick one. Gain in max rolls, like the score.',
 };
 export type Lang = 'fr' | 'en';
 export type TextKey = keyof typeof fr;

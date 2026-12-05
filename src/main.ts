@@ -1,12 +1,12 @@
 import './style.css';
 import * as SW from './engine.ts';
-import type { Rune, Unit, Stats, Weights, Stat } from './engine.ts';
+import type { Rune, Unit, Stats, Weights, Stat, Craft } from './engine.ts';
 import type { Build } from './optimizer.ts';
 import { $, esc, unitName, unitIcon, setIcon, setsHtml, iconSelect, syncPickers, runeLayout, card, statLabel, gemSwap } from './components.ts';
 import { version } from '../package.json';
 import { t, getLang, setLang, type TextKey, type Lang } from './i18n.ts';
 
-let data: { units: Unit[]; runes: Rune[]; unitById: Map<number, Unit> } | null = null;
+let data: { units: Unit[]; runes: Rune[]; crafts: Craft[]; unitById: Map<number, Unit> } | null = null;
 let lastRun: { u: Unit; results: Build[]; weights: Weights } | null = null; // so results can be redrawn in the other language
 let status = () => '', impStatus = () => ''; // current status messages, re-evaluated on language change
 
@@ -82,9 +82,9 @@ $('unitSearch').oninput = () => {
 const selectedUnit = () => data!.unitById.get(+$('unit').value)!;
 
 function statsRow(st: Stats) { return SW.STATS.map((s) => `<td class="num">${st[s]}</td>`).join(''); }
-// Best legend gem and/or grindstone on a rune (those that help).
+// Best owned gem and/or grindstone on a rune (those that help).
 const suggest = (u: Unit, weights: Weights, r: Rune, gems = true, grinds = true) =>
-  [gems && SW.bestGem(u.base, weights, r), grinds && SW.bestGrind(u.base, weights, r)].filter((g): g is SW.Gem => !!g);
+  [gems && SW.bestGem(u.base, weights, r, data!.crafts), grinds && SW.bestGrind(u.base, weights, r, data!.crafts)].filter((g): g is SW.Gem => !!g);
 // "Gem: RES 6 → SPD +10 (+1.23)" or "Grind: SPD 6 (+2) → +5 (+0.50)".
 function gemHint(r: Rune, g: SW.Gem) {
   const e = t('eff'), s = r.subs[g.sub], gain = ` <span class="up">(+${g.gain.toFixed(2)})</span>`;
