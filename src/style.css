@@ -13,3 +13,7 @@ fieldset { margin: 0; border: 1px solid #bbb; } legend { font-weight: bold; }
 .langs button { padding: 3px; border: 2px solid transparent; background: none; cursor: pointer; line-height: 0; }
 .langs button[aria-pressed="true"] { border-color: #333; }
 .build summary { cursor: pointer; margin-top: 6px; }
+.tabs { display: flex; gap: 4px; border-bottom: 2px solid #333; margin-bottom: 12px; }
+.tabs button { font-size: 15px; padding: 6px 16px; border: 1px solid #bbb; border-bottom: none; background: #f2f2f2; cursor: pointer; }
+.tabs button[aria-selected="true"] { background: #333; color: #fff; border-color: #333; }
+#impRun { font-size: 16px; padding: 6px 20px; }

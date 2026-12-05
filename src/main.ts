@@ -9,7 +9,7 @@ const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.get
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 let data: { units: Unit[]; runes: Rune[]; unitById: Map<number, Unit> } | null = null;
 let lastRun: { u: Unit; results: Build[]; weights: Weights } | null = null; // so results can be redrawn in the other language
-let status = () => ''; // current status message, re-evaluated on language change
+let status = () => '', impStatus = () => ''; // current status messages, re-evaluated on language change
 
 function unitName(u: Unit) {
   const id = u.masterId;
@@ -59,7 +59,12 @@ function applyLang(l: Lang) {
   }
   $('status').innerHTML = status();
   if (lastRun) showResults(lastRun.u, lastRun.results, lastRun.weights);
+  $('impStatus').innerHTML = impStatus();
+  if (data) showImprovements();
 }
+for (const b of document.querySelectorAll<HTMLElement>('[data-tab]')) b.onclick = () => {
+  for (const x of document.querySelectorAll<HTMLElement>('[data-tab]')) { x.setAttribute('aria-selected', String(x === b)); $(x.dataset.tab!).hidden = x !== b; }
+};
 for (const b of document.querySelectorAll<HTMLElement>('[data-lang]')) b.onclick = () => applyLang(b.dataset.lang as Lang);
 applyLang(getLang());
 
@@ -71,6 +76,7 @@ $('file').onchange = async (e) => {
   const units = [...data.units].sort((a, b) => b.level - a.level || b.stars - a.stars || unitName(a).localeCompare(unitName(b)));
   $('unit').innerHTML = units.map((u) => `<option value="${u.id}">${esc(unitName(u))} ${u.stars}★ ${t('level')}${u.level}</option>`).join('');
   $('main').hidden = false;
+  impWorker?.terminate(); impWorker = null; improvements = []; impStatus = () => ''; $('impStatus').innerHTML = ''; $('impResults').innerHTML = '';
   showCurrent();
 };
 $('unit').onchange = showCurrent;
@@ -97,15 +103,16 @@ function showCurrent() {
   const u = selectedUnit();
   const ev = currentBuild(u), worn = ev.worn;
   // Prefill sets and slot 2/4/6 main stats with what the monster wears now (4-piece sets first).
-  const setId = Object.fromEntries(Object.entries(SW.SETS).map(([id, s]) => [s.name, +id]));
-  const sets = [...ev.sets].sort((a, b) => SW.SETS[setId[b]].n - SW.SETS[setId[a]].n);
-  document.querySelectorAll<HTMLSelectElement>('.set').forEach((sel, i) => { sel.value = sets[i] ? String(setId[sets[i]]) : ''; });
+  const sets = wornSetIds(ev.sets);
+  document.querySelectorAll<HTMLSelectElement>('.set').forEach((sel, i) => { sel.value = sets[i] ? String(sets[i]) : ''; });
   for (const slot of [2, 4, 6]) {
     const r = worn.find((x) => x.slot === slot);
     for (const o of mainSel(slot).options) o.selected = !!r && +o.value === r.main[0];
   }
   renderCurrent();
 }
+const SET_ID = Object.fromEntries(Object.entries(SW.SETS).map(([id, s]) => [s.name, +id]));
+const wornSetIds = (names: string[]) => names.map((n) => SET_ID[n]).sort((a, b) => SW.SETS[b].n - SW.SETS[a].n);
 function renderCurrent() {
   const u = selectedUnit();
   const ev = currentBuild(u);
@@ -158,15 +165,64 @@ function delta(d: number, digits = 0) {
   return x ? ` <span class="${x > 0 ? 'up' : 'down'}">(${x > 0 ? '+' : ''}${x.toFixed(digits)})</span>` : '';
 }
 
-function showResults(u: Unit, results: Build[], weights: Weights) {
-  if (!results.length) { $('results').innerHTML = `<p>${t('noResult')}</p>`; return; }
+function buildCard(u: Unit, b: Build, title: string, cur: Stats, curScore: number) {
   const owner = (r: Rune) => r.owner === null ? t('inventory') : r.owner === u.id ? t('onThisMonster') : t('onOther')(esc(unitName(data!.unitById.get(r.owner)!)));
-  const cur = currentBuild(u).stats, curScore = SW.score(u.base, weights, cur);
-  $('results').innerHTML = `<p>${t('currentScore')} <b>${curScore.toFixed(2)}</b></p>` + results.map((b, i) => `<div class="build">
-    <h3>#${i + 1} — score ${b.score.toFixed(2)}${delta(b.score - curScore, 2)} — ${b.sets.join(' + ') || t('noSet')}${b.wildcard ? ` (Intangible → ${SW.SETS[b.wildcard].name})` : ''}</h3>
+  return `<div class="build">
+    <h3>${title} — score ${b.score.toFixed(2)}${delta(b.score - curScore, 2)} — ${b.sets.join(' + ') || t('noSet')}${b.wildcard ? ` (Intangible → ${SW.SETS[b.wildcard].name})` : ''}</h3>
     <table><tr><th></th>${statsHeader()}</tr>
       <tr><td><b>${t('newRow')}</b></td>${SW.STATS.map((s: Stat) => `<td class="num"><b>${b.stats[s]}</b>${delta(b.stats[s] - cur[s])}</td>`).join('')}</tr>
       <tr class="muted"><td>${t('current')}</td>${statsRow(cur)}</tr></table>
     <details><summary>${t('runeDetails')}</summary>
-    <table>${b.runes.map((r) => `<tr><td>Slot ${r.slot}</td><td>${esc(describeRune(r))}</td><td class="muted">${owner(r)}</td></tr>`).join('')}</table></details></div>`).join('');
+    <table>${b.runes.map((r) => `<tr><td>Slot ${r.slot}</td><td>${esc(describeRune(r))}</td><td class="muted">${owner(r)}</td></tr>`).join('')}</table></details></div>`;
+}
+
+function showResults(u: Unit, results: Build[], weights: Weights) {
+  if (!results.length) { $('results').innerHTML = `<p>${t('noResult')}</p>`; return; }
+  const cur = currentBuild(u).stats, curScore = SW.score(u.base, weights, cur);
+  $('results').innerHTML = `<p>${t('currentScore')} <b>${curScore.toFixed(2)}</b></p>` + results.map((b, i) => buildCard(u, b, `#${i + 1}`, cur, curScore)).join('');
+}
+
+// "Improve" tab: for every monster wearing 6 runes, look for a better build from the inventory,
+// keeping its sets and 2/4/6 main stats, never lower on a stat it invested in.
+let impWorker: Worker | null = null;
+let improvements: { u: Unit; b: Build; cur: Stats; curScore: number }[] = [];
+const ALL_ONE = Object.fromEntries(SW.STATS.map((s) => [s, 1])) as Weights;
+function improveAll() {
+  const jobs = data!.units.flatMap((u) => {
+    const ev = currentBuild(u);
+    if (ev.worn.length < 6) return [];
+    // Weights follow what the monster invested in: max substat rolls gained per stat, the biggest = 3.
+    const perRoll = SW.normWeights(u.base, ALL_ONE);
+    const rolls = SW.STATS.map((s, i) => perRoll[i] * (Math.min(ev.stats[s], MIN_MAX[s]) - u.base[s]));
+    const top = Math.max(...rolls);
+    const weights: Weights = {}, mins: Weights = {};
+    SW.STATS.forEach((s, i) => { if (rolls[i] >= 1) { weights[s] = 3 * rolls[i] / top; mins[s] = Math.min(ev.stats[s], MIN_MAX[s]); } });
+    if (!Object.keys(weights).length) return [];
+    const mainStats = Object.fromEntries([2, 4, 6].map((slot) => [slot, [ev.worn.find((r) => r.slot === slot)!.main[0]]]));
+    // Fresh copies: the other tab rewrites rune.vec with its own +15 option.
+    const runes = data!.runes.filter((r) => r.owner === null || r.owner === u.id).map((r) => ({ ...r, vec: SW.runeVec(r, false) }));
+    return [{ u, ev, weights, msg: { base: u.base, extra: u.extra, runes, mainStats, sets: wornSetIds(ev.sets), weights, mins, topK: 1 } }];
+  });
+  impWorker?.terminate();
+  const w = impWorker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+  improvements = []; showImprovements();
+  let i = 0;
+  const progress = () => { const n = i, found = improvements.length; impStatus = () => esc(t('improveProgress')(n, jobs.length, found)); $('impStatus').innerHTML = impStatus(); };
+  progress();
+  w.onmessage = ({ data: msg }) => {
+    const { u, ev, weights } = jobs[i++];
+    const b: Build | undefined = msg.res?.results[0];
+    const curScore = SW.score(u.base, weights, ev.stats);
+    const same = b && b.runes.every((r) => r.owner === u.id);
+    if (b && !same && b.score - curScore > 0.05) { improvements.push({ u, b, cur: ev.stats, curScore }); showImprovements(); }
+    progress();
+    if (i < jobs.length) w.postMessage(jobs[i].msg); else { w.terminate(); if (impWorker === w) impWorker = null; showImprovements(); }
+  };
+  if (jobs.length) w.postMessage(jobs[0].msg);
+}
+$('impRun').onclick = improveAll;
+function showImprovements() {
+  const sorted = [...improvements].sort((a, b) => (b.b.score - b.curScore) - (a.b.score - a.curScore));
+  $('impResults').innerHTML = !sorted.length && !impWorker && impStatus() ? `<p>${t('improveNone')}</p>`
+    : sorted.map((x) => buildCard(x.u, x.b, esc(`${unitName(x.u)} ${x.u.stars}★ ${t('level')}${x.u.level}`), x.cur, x.curScore)).join('');
 }

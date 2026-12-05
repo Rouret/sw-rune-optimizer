@@ -36,6 +36,12 @@ const fr = {
     eff: { 1: 'PV', 2: 'PV%', 3: 'ATK', 4: 'ATK%', 5: 'DEF', 6: 'DEF%', 8: 'VIT', 9: 'Taux crit', 10: 'Dgt crit', 11: 'RES', 12: 'PRÉ' },
     attrs: { 1: 'Eau', 2: 'Feu', 3: 'Vent', 4: 'Lumière', 5: 'Ténèbres' },
     unknownMonster: 'Monstre',
+    tabOptimize: 'Optimiser un monstre', tabImprove: 'Améliorer mes monstres',
+    improveHelp: "Pour chaque monstre qui porte 6 runes : on garde ses sets et ses stats principales 2/4/6, et on cherche dans l'inventaire (runes non équipées, telles qu'elles sont aujourd'hui) un build au moins aussi bon sur chaque stat où il a investi, et meilleur au total. Les poids sont déduits de son build actuel. Attention : une même rune peut être proposée à plusieurs monstres.",
+    improveRun: 'Analyser tous les monstres',
+    improveProgress: (done: number, total: number, found: number) => `${done} / ${total} monstres analysés, ${found} améliorables`,
+    improveNone: "Aucune amélioration trouvée avec l'inventaire actuel.",
+    gain: 'gain',
 };
 const en: typeof fr = {
     privacy: 'Everything runs in your browser: the file is never sent anywhere.',
@@ -74,6 +80,12 @@ const en: typeof fr = {
     eff: { 1: 'HP', 2: 'HP%', 3: 'ATK', 4: 'ATK%', 5: 'DEF', 6: 'DEF%', 8: 'SPD', 9: 'CRI Rate', 10: 'CRI Dmg', 11: 'RES', 12: 'ACC' },
     attrs: { 1: 'Water', 2: 'Fire', 3: 'Wind', 4: 'Light', 5: 'Dark' },
     unknownMonster: 'Monster',
+    tabOptimize: 'Optimize a monster', tabImprove: 'Improve my monsters',
+    improveHelp: 'For each monster wearing 6 runes: we keep its sets and its slot 2/4/6 main stats, and look in the inventory (unequipped runes, as they are today) for a build at least as good on every stat it invested in, and better overall. Weights come from its current build. Note: the same rune can be suggested for several monsters.',
+    improveRun: 'Analyze all monsters',
+    improveProgress: (done, total, found) => `${done} / ${total} monsters analyzed, ${found} can be improved`,
+    improveNone: 'No improvement found with the current inventory.',
+    gain: 'gain',
 };
 export type Lang = 'fr' | 'en';
 export type TextKey = keyof typeof fr;
